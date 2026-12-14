@@ -2,6 +2,13 @@ import axios, { type AxiosError } from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
+export class BackendUnavailableError extends Error {
+  constructor(message = 'Backend API is unavailable on this static host.') {
+    super(message);
+    this.name = 'BackendUnavailableError';
+  }
+}
+
 export const api = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
@@ -10,6 +17,7 @@ export const api = axios.create({
 
 let cachedCsrfToken: string | null = null;
 let csrfPromise: Promise<string> | null = null;
+let staticModeDetected = false;
 
 function readCookie(name: string): string | null {
   if (typeof document === 'undefined') return null;
@@ -18,7 +26,19 @@ function readCookie(name: string): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
+export function isStaticFallbackActive(): boolean {
+  return staticModeDetected;
+}
+
+export function resetStaticFallbackForTests(): void {
+  staticModeDetected = false;
+  cachedCsrfToken = null;
+}
+
 export async function ensureCsrfToken(): Promise<string> {
+  if (staticModeDetected) {
+    throw new BackendUnavailableError();
+  }
   const fromCookie = readCookie('__Host-ats_csrf') || readCookie('ats_csrf');
   if (fromCookie) {
     cachedCsrfToken = fromCookie;
@@ -28,8 +48,12 @@ export async function ensureCsrfToken(): Promise<string> {
 
   if (!csrfPromise) {
     csrfPromise = api
-      .get<{ csrfToken: string }>('/auth/csrf')
+      .get<{ csrfToken?: string }>('/auth/csrf')
       .then((res) => {
+        if (!res.data || typeof res.data.csrfToken !== 'string') {
+          staticModeDetected = true;
+          throw new BackendUnavailableError();
+        }
         cachedCsrfToken = res.data.csrfToken;
         return res.data.csrfToken;
       })
@@ -42,6 +66,9 @@ export async function ensureCsrfToken(): Promise<string> {
 }
 
 api.interceptors.request.use(async (config) => {
+  if (staticModeDetected) {
+    return Promise.reject(new BackendUnavailableError());
+  }
   const method = (config.method || 'get').toUpperCase();
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !config.url?.endsWith('/auth/csrf')) {
     try {
@@ -49,20 +76,44 @@ api.interceptors.request.use(async (config) => {
       if (token) {
         config.headers.set('X-CSRF-Token', token);
       }
-    } catch {
-      // Allow static fallback detection in callers if /api is unavailable
+    } catch (err) {
+      if (isBackendUnavailableError(err)) {
+        return Promise.reject(err);
+      }
     }
   }
   return config;
 });
 
+api.interceptors.response.use(
+  (response) => {
+    const contentType = String(response.headers?.['content-type'] || '');
+    if (
+      contentType.includes('text/html') ||
+      (typeof response.data === 'string' && response.data.trimStart().startsWith('<'))
+    ) {
+      staticModeDetected = true;
+      return Promise.reject(new BackendUnavailableError());
+    }
+    return response;
+  },
+  (error) => {
+    if (isBackendUnavailableError(error)) {
+      staticModeDetected = true;
+    }
+    return Promise.reject(error);
+  }
+);
+
 export function isBackendUnavailableError(err: unknown): boolean {
+  if (err instanceof BackendUnavailableError) return true;
   const axiosErr = err as AxiosError | undefined;
   if (!axiosErr) return false;
-  if (!axiosErr.response) return true; // Network / connection refused
+  if (!axiosErr.response) return true;
+  const status = axiosErr.response.status;
   const contentType = String(axiosErr.response.headers?.['content-type'] || '');
-  // Static hosts (e.g. Firebase Hosting SPA rewrite) return 404 or index.html for /api/*
-  if (axiosErr.response.status === 404 && contentType.includes('text/html')) {
+  if (status === 405) return true;
+  if ((status === 404 || status === 200) && contentType.includes('text/html')) {
     return true;
   }
   return false;

@@ -4,9 +4,28 @@ import { runDeterministicAtsAnalysis } from '../utils/atsEngine';
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_DOCX_XML_BYTES = 20 * 1024 * 1024;
 
-let localUser: User | null = null;
-let localResumes: Resume[] = [];
-const localAnalyses = new Map<string, ResumeAnalysis>();
+const SESSION_USER_KEY = 'ats_browser_profile';
+const SESSION_RESUMES_KEY = 'ats_browser_resumes';
+const SESSION_ANALYSES_KEY = 'ats_browser_analyses';
+
+function readSessionJson<T>(key: string, fallback: T): T {
+  if (typeof sessionStorage === 'undefined') return fallback;
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeSessionJson(key: string, value: unknown): void {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore quota errors
+  }
+}
 
 async function extractTextInBrowser(file: File): Promise<string> {
   if (file.size === 0) throw new Error('Uploaded file is empty.');
@@ -68,34 +87,39 @@ async function extractTextInBrowser(file: File): Promise<string> {
 
 export const localFallbackService = {
   getUser(): User | null {
-    return localUser;
+    return readSessionJson<User | null>(SESSION_USER_KEY, null);
   },
   login(email: string): User {
-    localUser = {
+    const user: User = {
       id: 'local-user',
       name: email.split('@')[0] || 'Candidate',
       email,
       plan: 'pro',
     };
-    return localUser;
+    writeSessionJson(SESSION_USER_KEY, user);
+    return user;
   },
   signup(name: string, email: string): User {
-    localUser = {
+    const user: User = {
       id: 'local-user',
       name,
       email,
       plan: 'free',
     };
-    return localUser;
+    writeSessionJson(SESSION_USER_KEY, user);
+    return user;
   },
   demo(): User {
-    localUser = {
+    const user: User = {
       id: 'local-demo',
       name: 'Demo Candidate',
       email: 'demo@atschecker.app',
       plan: 'pro',
     };
-    if (localResumes.length === 0) {
+    writeSessionJson(SESSION_USER_KEY, user);
+
+    const existing = this.getResumes();
+    if (existing.length === 0) {
       const sampleText = `Shubhanshu Kumar Arya
 shubhanshu.kumar.work@gmail.com | +91 7307959612 | github.com/shubhanshukumarwork-gif
 SUMMARY
@@ -108,38 +132,28 @@ Web Development Intern - Wemizy (Feb 2026 - Apr 2026)
 - Resolved 25+ UI and performance defects with Jest coverage.
 EDUCATION
 B.Tech in Computer Science - KIET Group of Institutions (2023 - 2027)`;
-      const id = `local-${Date.now()}`;
-      const analysis = runDeterministicAtsAnalysis({
-        resumeId: id,
-        fileName: 'Sample_FullStack_Resume.pdf',
-        resumeText: sampleText,
+      this.analyzeText(sampleText, 'Sample_FullStack_Resume.pdf', {
         targetRole: 'Full Stack Developer',
       });
-      localResumes = [
-        {
-          id,
-          fileName: 'Sample_FullStack_Resume.pdf',
-          uploadDate: analysis.createdAt,
-          atsScore: analysis.scores.overall,
-          status: 'completed',
-          targetRole: 'Full Stack Developer',
-          analysisSource: 'heuristic',
-        },
-      ];
-      localAnalyses.set(id, analysis);
     }
-    return localUser;
+    return user;
   },
   logout(): void {
-    localUser = null;
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(SESSION_USER_KEY);
+      sessionStorage.removeItem(SESSION_RESUMES_KEY);
+      sessionStorage.removeItem(SESSION_ANALYSES_KEY);
+    }
   },
   updateProfile(patch: Partial<Pick<User, 'name' | 'email' | 'plan'>>): User {
-    if (!localUser) throw new Error('Not authenticated.');
-    localUser = { ...localUser, ...patch };
-    return localUser;
+    const current = this.getUser();
+    if (!current) throw new Error('Not authenticated.');
+    const updated = { ...current, ...patch };
+    writeSessionJson(SESSION_USER_KEY, updated);
+    return updated;
   },
   getResumes(): Resume[] {
-    return [...localResumes];
+    return readSessionJson<Resume[]>(SESSION_RESUMES_KEY, []);
   },
   async uploadResume(file: File, options?: { jobDescription?: string; targetRole?: string }) {
     const text = await extractTextInBrowser(file);
@@ -167,17 +181,27 @@ B.Tech in Computer Science - KIET Group of Institutions (2023 - 2027)`;
       targetRole: analysis.targetRole,
       analysisSource: 'heuristic',
     };
-    localResumes = [resume, ...localResumes];
-    localAnalyses.set(id, analysis);
+    const resumes = [resume, ...this.getResumes()];
+    writeSessionJson(SESSION_RESUMES_KEY, resumes);
+
+    const analyses = readSessionJson<Record<string, ResumeAnalysis>>(SESSION_ANALYSES_KEY, {});
+    analyses[id] = analysis;
+    writeSessionJson(SESSION_ANALYSES_KEY, analyses);
+
     return { resume, analysis };
   },
   getAnalysis(id: string): ResumeAnalysis {
-    const found = localAnalyses.get(id);
+    const analyses = readSessionJson<Record<string, ResumeAnalysis>>(SESSION_ANALYSES_KEY, {});
+    const found = analyses[id];
     if (!found) throw new Error('Resume analysis not found.');
     return found;
   },
   deleteResume(id: string): void {
-    localResumes = localResumes.filter((r) => r.id !== id);
-    localAnalyses.delete(id);
+    const resumes = this.getResumes().filter((r) => r.id !== id);
+    writeSessionJson(SESSION_RESUMES_KEY, resumes);
+
+    const analyses = readSessionJson<Record<string, ResumeAnalysis>>(SESSION_ANALYSES_KEY, {});
+    delete analyses[id];
+    writeSessionJson(SESSION_ANALYSES_KEY, analyses);
   },
 };
