@@ -12,6 +12,8 @@ export interface Resume {
   atsScore: number;
   status: 'processing' | 'completed' | 'failed';
   fileUrl?: string;
+  targetRole?: string;
+  analysisSource?: 'gemini' | 'heuristic';
 }
 
 export interface ATSScore {
@@ -41,6 +43,12 @@ export interface KeywordAnalysis {
 export interface ResumeAnalysis {
   id: string;
   resumeId: string;
+  fileName?: string;
+  targetRole?: string;
+  analysisSource?: 'gemini' | 'heuristic';
+  summary?: string;
+  wordCount?: number;
+  sectionsDetected?: string[];
   scores: ATSScore;
   keywords: KeywordAnalysis;
   suggestions: Suggestion[];

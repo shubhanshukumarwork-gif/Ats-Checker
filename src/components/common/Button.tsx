@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import clsx from 'clsx';
 
 interface ButtonProps {
@@ -25,10 +24,12 @@ const Button: React.FC<ButtonProps> = ({
   type = 'button',
   className,
 }) => {
-  const baseStyles = 'font-medium rounded-lg transition-all duration-200 inline-flex items-center justify-center';
+  const baseStyles =
+    'font-medium rounded-lg transition-all duration-150 inline-flex items-center justify-center cursor-pointer active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100';
 
   const variants = {
-    primary: 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:shadow-lg disabled:opacity-50',
+    primary:
+      'bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:shadow-lg hover:brightness-105 disabled:opacity-50',
     secondary: 'bg-gray-600 text-white hover:bg-gray-700 disabled:opacity-50',
     outline: 'border-2 border-blue-600 text-blue-600 hover:bg-blue-50 disabled:opacity-50',
     ghost: 'text-gray-700 hover:bg-gray-100 disabled:opacity-50',
@@ -41,9 +42,7 @@ const Button: React.FC<ButtonProps> = ({
   };
 
   return (
-    <motion.button
-      whileHover={!disabled ? { scale: 1.02 } : {}}
-      whileTap={!disabled ? { scale: 0.98 } : {}}
+    <button
       type={type}
       onClick={onClick}
       disabled={disabled || isLoading}
@@ -77,12 +76,12 @@ const Button: React.FC<ButtonProps> = ({
               d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
             />
           </svg>
-          Loading...
+          Processing...
         </>
       ) : (
         children
       )}
-    </motion.button>
+    </button>
   );
 };
 

@@ -1,73 +1,178 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import DashboardLayout from '../components/dashboard/DashboardLayout';
-import FileUploader from '../components/common/FileUploader';
-import ResumeHistory from '../components/dashboard/ResumeHistory';
-import Card from '../components/common/Card';
-import { Resume } from '../types';
 import {
   DocumentTextIcon,
   ChartBarIcon,
   ClockIcon,
+  SparklesIcon,
+  MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts';
+import DashboardLayout from '../components/dashboard/DashboardLayout';
+import FileUploader from '../components/common/FileUploader';
+import ResumeHistory from '../components/dashboard/ResumeHistory';
+import Card from '../components/common/Card';
+import Button from '../components/common/Button';
+import { resumeService } from '../services/resume';
+import type { Resume } from '../types';
 
-// Mock data
-const mockResumes: Resume[] = [
-  {
-    id: '1',
-    fileName: 'John_Doe_Resume_2024.pdf',
-    uploadDate: '2024-01-15T10:30:00Z',
-    atsScore: 78,
-    status: 'completed',
-  },
-  {
-    id: '2',
-    fileName: 'Software_Engineer_Resume.pdf',
-    uploadDate: '2024-01-10T14:20:00Z',
-    atsScore: 65,
-    status: 'completed',
-  },
-  {
-    id: '3',
-    fileName: 'Frontend_Developer_CV.pdf',
-    uploadDate: '2024-01-05T09:15:00Z',
-    atsScore: 82,
-    status: 'completed',
-  },
+export type DashboardMode = 'overview' | 'resumes' | 'analytics';
+
+interface DashboardProps {
+  mode?: DashboardMode;
+}
+
+const SAMPLE_RESUME_TEXT = `Shubhanshu Kumar Arya
+Ghaziabad, India | +91 7307959612 | shubhanshu.kumar.work@gmail.com | github.com/shubhanshukumarwork-gif
+
+SUMMARY
+Computer Science undergraduate building full-stack web applications with React.js, TypeScript, Node.js, Express.js, MongoDB, and MySQL.
+
+TECHNICAL SKILLS
+Languages: TypeScript, JavaScript, C++, SQL, HTML5, CSS3
+Frontend: React.js, Next.js, Tailwind CSS, Vite, Recharts
+Backend: Node.js, Express.js, REST APIs, JWT Authentication, MongoDB, MySQL
+Testing & Tools: Git, GitHub, Jest, Postman, Docker
+
+EXPERIENCE
+Web Development Intern | Wemizy | Feb 2026 - Apr 2026
+- Developed 5+ Next.js admin dashboard views connected to 10+ MySQL-backed REST endpoints, cutting manual lookup effort.
+- Resolved 25+ UI, integration, and slow-loading defects across core pages, adding Jest unit tests to keep production workflows stable.
+- Worked on various sprint tasks and helped team with code reviews.
+
+EDUCATION
+B.Tech in Computer Science | KIET Group of Institutions | 2023 - May 2027`;
+
+const TARGET_ROLES = [
+  'Full Stack Developer',
+  'Frontend Developer',
+  'Backend Developer',
+  'Data / ML Engineer',
+  'General Software Engineer',
 ];
 
-const Dashboard: React.FC = () => {
-  const [resumes, setResumes] = useState<Resume[]>(mockResumes);
-  const [isUploading, setIsUploading] = useState(false);
+const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
+  const [resumes, setResumes] = useState<Resume[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [error, setError] = useState('');
+
+  // Analyzer controls
+  const [inputMode, setInputMode] = useState<'file' | 'text'>('file');
+  const [targetRole, setTargetRole] = useState('Full Stack Developer');
+  const [jobDescription, setJobDescription] = useState('');
+  const [pastedText, setPastedText] = useState('');
+
+  // Search / filter for My Resumes view
+  const [searchQuery, setSearchQuery] = useState('');
+  const [scoreFilter, setScoreFilter] = useState<'all' | 'high' | 'needs_work'>('all');
+
   const navigate = useNavigate();
 
+  useEffect(() => {
+    let active = true;
+    const loadResumes = async () => {
+      try {
+        setIsLoadingHistory(true);
+        const list = await resumeService.getResumes();
+        if (active) setResumes(list);
+      } catch (err) {
+        if (active) setError((err as Error).message || 'Failed to load resumes.');
+      } finally {
+        if (active) setIsLoadingHistory(false);
+      }
+    };
+    void loadResumes();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleFileSelect = async (file: File) => {
-    setIsUploading(true);
-    
-    // Simulate upload and processing
-    setTimeout(() => {
-      const newResume: Resume = {
-        id: Date.now().toString(),
-        fileName: file.name,
-        uploadDate: new Date().toISOString(),
-        atsScore: Math.floor(Math.random() * 40) + 60, // Random score 60-100
-        status: 'completed',
-      };
-      
-      setResumes([newResume, ...resumes]);
-      setIsUploading(false);
-      
-      // Navigate to results
-      setTimeout(() => {
-        navigate(`/results/${newResume.id}`);
-      }, 500);
-    }, 2000);
+    try {
+      setIsAnalyzing(true);
+      setError('');
+      const { resume } = await resumeService.uploadResume(file, {
+        targetRole,
+        jobDescription,
+      });
+      setResumes((prev) => [resume, ...prev]);
+      navigate(`/results/${resume.id}`);
+    } catch (err) {
+      setError((err as Error).message || 'Failed to process resume.');
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
-  const handleDeleteResume = (id: string) => {
-    setResumes(resumes.filter(r => r.id !== id));
+  const handleAnalyzePastedText = async (textToAnalyze: string, fileName: string) => {
+    try {
+      setIsAnalyzing(true);
+      setError('');
+      const { resume } = await resumeService.analyzeText(textToAnalyze, fileName, {
+        targetRole,
+        jobDescription,
+      });
+      setResumes((prev) => [resume, ...prev]);
+      navigate(`/results/${resume.id}`);
+    } catch (err) {
+      setError((err as Error).message || 'Failed to analyze resume text.');
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
+
+  const handleDeleteResume = async (id: string) => {
+    try {
+      setError('');
+      await resumeService.deleteResume(id);
+      setResumes((prev) => prev.filter((r) => r.id !== id));
+    } catch (err) {
+      setError((err as Error).message || 'Failed to delete resume.');
+    }
+  };
+
+  const averageScore = useMemo(() => {
+    if (resumes.length === 0) return 0;
+    const sum = resumes.reduce((acc, r) => acc + r.atsScore, 0);
+    return Math.round(sum / resumes.length);
+  }, [resumes]);
+
+  const bestScore = useMemo(() => {
+    if (resumes.length === 0) return 0;
+    return Math.max(...resumes.map((r) => r.atsScore));
+  }, [resumes]);
+
+  const filteredResumes = useMemo(() => {
+    return resumes.filter((resume) => {
+      const matchesQuery =
+        !searchQuery.trim() ||
+        resume.fileName.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
+        (resume.targetRole || '').toLowerCase().includes(searchQuery.trim().toLowerCase());
+
+      if (!matchesQuery) return false;
+      if (scoreFilter === 'high') return resume.atsScore >= 80;
+      if (scoreFilter === 'needs_work') return resume.atsScore < 80;
+      return true;
+    });
+  }, [resumes, searchQuery, scoreFilter]);
+
+  const trendData = useMemo(() => {
+    return [...resumes]
+      .reverse()
+      .map((r, index) => ({
+        label: `#${index + 1} ${r.fileName.slice(0, 14)}`,
+        score: r.atsScore,
+      }));
+  }, [resumes]);
 
   const stats = [
     {
@@ -78,78 +183,268 @@ const Dashboard: React.FC = () => {
     },
     {
       label: 'Average Score',
-      value: `${Math.round(resumes.reduce((acc, r) => acc + r.atsScore, 0) / resumes.length)}%`,
+      value: resumes.length > 0 ? `${averageScore}%` : '—',
       icon: ChartBarIcon,
       color: 'from-green-600 to-emerald-600',
     },
     {
-      label: 'Last Upload',
-      value: resumes.length > 0 ? new Date(resumes[0].uploadDate).toLocaleDateString() : 'N/A',
+      label: mode === 'analytics' ? 'Best Score' : 'Last Upload',
+      value:
+        mode === 'analytics'
+          ? resumes.length > 0
+            ? `${bestScore}%`
+            : '—'
+          : resumes.length > 0
+          ? new Date(resumes[0].uploadDate).toLocaleDateString()
+          : 'N/A',
       icon: ClockIcon,
       color: 'from-purple-600 to-pink-600',
     },
   ];
 
+  const pageTitle =
+    mode === 'resumes' ? 'My Resumes' : mode === 'analytics' ? 'Analytics' : 'Dashboard';
+
   return (
     <DashboardLayout>
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <h1 className="text-3xl font-bold text-gray-900 mb-8">Dashboard</h1>
+      <div>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+          <h1 className="text-3xl font-bold text-gray-900">{pageTitle}</h1>
+          {mode !== 'overview' && (
+            <Button size="sm" onClick={() => navigate('/dashboard')}>
+              Analyze New Resume
+            </Button>
+          )}
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm"
+          >
+            {error}
+          </div>
+        )}
 
         {/* Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          {stats.map((stat, index) => {
+          {stats.map((stat) => {
             const Icon = stat.icon;
             return (
-              <motion.div
-                key={stat.label}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: index * 0.1 }}
-              >
-                <Card>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-gray-600 mb-1">{stat.label}</p>
-                      <p className="text-3xl font-bold text-gray-900">{stat.value}</p>
-                    </div>
-                    <div className={`w-12 h-12 bg-gradient-to-r ${stat.color} rounded-lg flex items-center justify-center`}>
-                      <Icon className="h-6 w-6 text-white" />
-                    </div>
+              <Card key={stat.label}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-gray-600 mb-1">{stat.label}</p>
+                    <p className="text-3xl font-bold text-gray-900">{stat.value}</p>
                   </div>
-                </Card>
-              </motion.div>
+                  <div
+                    className={`w-12 h-12 bg-gradient-to-r ${stat.color} rounded-lg flex items-center justify-center`}
+                  >
+                    <Icon className="h-6 w-6 text-white" />
+                  </div>
+                </div>
+              </Card>
             );
           })}
         </div>
 
-        {/* Upload Section */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.3 }}
-          className="mb-8"
-        >
-          <Card>
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">
-              Upload New Resume
-            </h2>
-            <FileUploader onFileSelect={handleFileSelect} isUploading={isUploading} />
+        {/* Analytics Chart View */}
+        {mode === 'analytics' && (
+          <Card className="mb-8">
+            <h2 className="text-xl font-semibold text-gray-900 mb-2">ATS Score Trend</h2>
+            <p className="text-sm text-gray-600 mb-6">
+              Track how your resume ATS score improves across revisions.
+            </p>
+            {trendData.length === 0 ? (
+              <div className="py-12 text-center text-gray-500">
+                Upload or analyze at least one resume to see score analytics.
+              </div>
+            ) : (
+              <div className="h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={trendData}>
+                    <defs>
+                      <linearGradient id="scoreFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#4f46e5" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                    <XAxis dataKey="label" tick={{ fontSize: 12 }} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
+                    <Tooltip />
+                    <Area
+                      type="monotone"
+                      dataKey="score"
+                      stroke="#4f46e5"
+                      strokeWidth={2.5}
+                      fillOpacity={1}
+                      fill="url(#scoreFill)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </Card>
-        </motion.div>
+        )}
+
+        {/* Upload & Analyze Section */}
+        {mode === 'overview' && (
+          <Card className="mb-8">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+              <div>
+                <h2 className="text-xl font-semibold text-gray-900">Analyze Resume</h2>
+                <p className="text-sm text-gray-600 mt-1">
+                  Upload a PDF/DOCX or paste resume text with an optional job description.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                isLoading={isAnalyzing}
+                onClick={() =>
+                  handleAnalyzePastedText(SAMPLE_RESUME_TEXT, 'Sample_FullStack_Resume.txt')
+                }
+              >
+                <SparklesIcon className="h-4 w-4 mr-1.5" />
+                Try Sample Resume
+              </Button>
+            </div>
+
+            {/* Target Role & Job Description */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+              <div>
+                <label
+                  htmlFor="target-role"
+                  className="block text-sm font-medium text-gray-700 mb-1.5"
+                >
+                  Target Role
+                </label>
+                <select
+                  id="target-role"
+                  value={targetRole}
+                  onChange={(e) => setTargetRole(e.target.value)}
+                  className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none"
+                >
+                  {TARGET_ROLES.map((role) => (
+                    <option key={role} value={role}>
+                      {role}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="lg:col-span-2">
+                <label
+                  htmlFor="job-description"
+                  className="block text-sm font-medium text-gray-700 mb-1.5"
+                >
+                  Target Job Description (Optional — improves keyword matching)
+                </label>
+                <textarea
+                  id="job-description"
+                  rows={2}
+                  value={jobDescription}
+                  onChange={(e) => setJobDescription(e.target.value)}
+                  placeholder="Paste key responsibilities or required skills from the job posting..."
+                  className="w-full px-3.5 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Mode Switcher */}
+            <div className="flex space-x-2 mb-4 border-b border-gray-200 pb-3">
+              <button
+                type="button"
+                onClick={() => setInputMode('file')}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${
+                  inputMode === 'file'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                Upload PDF / DOCX
+              </button>
+              <button
+                type="button"
+                onClick={() => setInputMode('text')}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${
+                  inputMode === 'text'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                Paste Resume Text
+              </button>
+            </div>
+
+            {inputMode === 'file' ? (
+              <FileUploader onFileSelect={handleFileSelect} isUploading={isAnalyzing} />
+            ) : (
+              <div className="space-y-4">
+                <textarea
+                  rows={8}
+                  value={pastedText}
+                  onChange={(e) => setPastedText(e.target.value)}
+                  placeholder="Paste your full resume text here (minimum 60 characters)..."
+                  className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none"
+                />
+                <div className="flex justify-end">
+                  <Button
+                    isLoading={isAnalyzing}
+                    disabled={pastedText.trim().length < 60}
+                    onClick={() => handleAnalyzePastedText(pastedText, 'Pasted_Resume.txt')}
+                  >
+                    Analyze Text
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Card>
+        )}
+
+        {/* Filter Controls for My Resumes */}
+        {mode === 'resumes' && (
+          <Card className="mb-6">
+            <div className="flex flex-col sm:flex-row gap-4">
+              <div className="relative flex-1">
+                <MagnifyingGlassIcon className="h-5 w-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search by file name or target role..."
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none"
+                />
+              </div>
+              <select
+                value={scoreFilter}
+                onChange={(e) => setScoreFilter(e.target.value as 'all' | 'high' | 'needs_work')}
+                className="px-4 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-600 outline-none"
+              >
+                <option value="all">All Scores</option>
+                <option value="high">Strong (80%+)</option>
+                <option value="needs_work">Needs Work (&lt;80%)</option>
+              </select>
+            </div>
+          </Card>
+        )}
 
         {/* Resume History */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.4 }}
-        >
-          <ResumeHistory resumes={resumes} onDelete={handleDeleteResume} />
-        </motion.div>
-      </motion.div>
+        {isLoadingHistory ? (
+          <Card>
+            <div className="py-12 flex justify-center">
+              <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600" />
+            </div>
+          </Card>
+        ) : (
+          <ResumeHistory
+            resumes={mode === 'resumes' ? filteredResumes : resumes}
+            onDelete={handleDeleteResume}
+            title={mode === 'resumes' ? 'Filtered Resumes' : 'Resume History'}
+          />
+        )}
+      </div>
     </DashboardLayout>
   );
 };

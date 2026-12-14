@@ -1,1 +1,9 @@
 node_modules
+dist
+.firebase
+.env
+.env.*
+.session_secret
+data
+Ats-Checker
+.DS_Store

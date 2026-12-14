@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { RadialBarChart, RadialBar, ResponsiveContainer, PolarAngleAxis } from 'recharts';
 import Card from '../common/Card';
 
@@ -16,16 +15,16 @@ const ScoreChart: React.FC<ScoreChartProps> = ({ score }) => {
     },
   ];
 
-  const getScoreLabel = (score: number) => {
-    if (score >= 80) return 'Excellent';
-    if (score >= 60) return 'Good';
-    if (score >= 40) return 'Fair';
+  const getScoreLabel = (value: number) => {
+    if (value >= 80) return 'Excellent';
+    if (value >= 60) return 'Good';
+    if (value >= 40) return 'Fair';
     return 'Needs Work';
   };
 
-  const getScoreColor = (score: number) => {
-    if (score >= 80) return 'text-green-600';
-    if (score >= 60) return 'text-yellow-600';
+  const getScoreColor = (value: number) => {
+    if (value >= 80) return 'text-green-600';
+    if (value >= 60) return 'text-yellow-600';
     return 'text-red-600';
   };
 
@@ -33,7 +32,7 @@ const ScoreChart: React.FC<ScoreChartProps> = ({ score }) => {
     <Card>
       <div className="text-center">
         <h3 className="text-lg font-semibold text-gray-900 mb-6">Overall ATS Score</h3>
-        
+
         <div className="relative h-64">
           <ResponsiveContainer width="100%" height="100%">
             <RadialBarChart
@@ -45,35 +44,21 @@ const ScoreChart: React.FC<ScoreChartProps> = ({ score }) => {
               startAngle={90}
               endAngle={-270}
             >
-              <PolarAngleAxis
-                type="number"
-                domain={[0, 100]}
-                angleAxisId={0}
-                tick={false}
-              />
+              <PolarAngleAxis type="number" domain={[0, 100]} angleAxisId={0} tick={false} />
               <RadialBar
                 background
                 dataKey="value"
                 cornerRadius={10}
                 fill={data[0].fill}
+                isAnimationActive={false}
               />
             </RadialBarChart>
           </ResponsiveContainer>
-          
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ duration: 0.5, delay: 0.3 }}
-              className={`text-6xl font-bold ${getScoreColor(score)}`}
-            >
-              {score}
-            </motion.div>
+
+          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+            <div className={`text-6xl font-bold ${getScoreColor(score)}`}>{score}</div>
             <div className="text-gray-500 text-sm mt-1">out of 100</div>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.5, delay: 0.5 }}
+            <div
               className={`mt-2 px-4 py-1 rounded-full text-sm font-semibold ${
                 score >= 80
                   ? 'bg-green-100 text-green-800'
@@ -83,7 +68,7 @@ const ScoreChart: React.FC<ScoreChartProps> = ({ score }) => {
               }`}
             >
               {getScoreLabel(score)}
-            </motion.div>
+            </div>
           </div>
         </div>
 
@@ -91,8 +76,8 @@ const ScoreChart: React.FC<ScoreChartProps> = ({ score }) => {
           {score >= 80
             ? 'Your resume is well-optimized for ATS systems!'
             : score >= 60
-            ? 'Your resume is good, but there\'s room for improvement.'
-            : 'Your resume needs significant optimization for ATS systems.'}
+            ? "Your resume is solid, and there's clear room to boost keyword match and impact."
+            : 'Your resume needs targeted optimization to pass ATS filters reliably.'}
         </p>
       </div>
     </Card>

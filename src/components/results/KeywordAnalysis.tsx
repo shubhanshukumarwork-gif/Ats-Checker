@@ -1,8 +1,7 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { CheckCircleIcon, XCircleIcon } from '@heroicons/react/24/solid';
 import Card from '../common/Card';
-import { KeywordAnalysis as KeywordAnalysisType } from '../../types';
+import type { KeywordAnalysis as KeywordAnalysisType } from '../../types';
 
 interface KeywordAnalysisProps {
   keywords: KeywordAnalysisType;
@@ -21,11 +20,9 @@ const KeywordAnalysis: React.FC<KeywordAnalysisProps> = ({ keywords }) => {
           </span>
         </div>
         <div className="w-full bg-gray-200 rounded-full h-3">
-          <motion.div
-            className="h-3 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600"
-            initial={{ width: 0 }}
-            animate={{ width: `${keywords.matchPercentage}%` }}
-            transition={{ duration: 1, delay: 0.3 }}
+          <div
+            className="h-3 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 transition-all duration-500"
+            style={{ width: `${keywords.matchPercentage}%` }}
           />
         </div>
       </div>
@@ -40,17 +37,18 @@ const KeywordAnalysis: React.FC<KeywordAnalysisProps> = ({ keywords }) => {
             </h4>
           </div>
           <div className="flex flex-wrap gap-2">
-            {keywords.found.map((keyword, index) => (
-              <motion.span
-                key={keyword}
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.3, delay: index * 0.05 }}
-                className="px-3 py-1 bg-green-50 text-green-700 rounded-full text-sm font-medium"
-              >
-                {keyword}
-              </motion.span>
-            ))}
+            {keywords.found.length > 0 ? (
+              keywords.found.map((keyword) => (
+                <span
+                  key={keyword}
+                  className="px-3 py-1 bg-green-50 text-green-700 rounded-full text-sm font-medium"
+                >
+                  {keyword}
+                </span>
+              ))
+            ) : (
+              <span className="text-sm text-gray-500">No target keywords matched yet.</span>
+            )}
           </div>
         </div>
 
@@ -63,25 +61,26 @@ const KeywordAnalysis: React.FC<KeywordAnalysisProps> = ({ keywords }) => {
             </h4>
           </div>
           <div className="flex flex-wrap gap-2">
-            {keywords.missing.map((keyword, index) => (
-              <motion.span
-                key={keyword}
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.3, delay: index * 0.05 }}
-                className="px-3 py-1 bg-red-50 text-red-700 rounded-full text-sm font-medium"
-              >
-                {keyword}
-              </motion.span>
-            ))}
+            {keywords.missing.length > 0 ? (
+              keywords.missing.map((keyword) => (
+                <span
+                  key={keyword}
+                  className="px-3 py-1 bg-red-50 text-red-700 rounded-full text-sm font-medium"
+                >
+                  {keyword}
+                </span>
+              ))
+            ) : (
+              <span className="text-sm text-green-700">All benchmark keywords matched!</span>
+            )}
           </div>
         </div>
       </div>
 
       <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
         <p className="text-sm text-blue-800">
-          <strong>Tip:</strong> Add the missing keywords to your resume where relevant
-          to improve your ATS score and increase your chances of getting noticed.
+          <strong>Tip:</strong> Add missing keywords truthfully into your Skills and Experience
+          sections where you have real hands-on experience.
         </p>
       </div>
     </Card>

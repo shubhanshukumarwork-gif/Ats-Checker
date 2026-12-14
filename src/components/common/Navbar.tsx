@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { Bars3Icon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -9,13 +8,17 @@ const Navbar: React.FC = () => {
   const { isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    logout();
-    navigate('/');
+  const handleLogout = async () => {
+    await logout();
+  };
+
+  const handleSectionLink = (hash: string) => {
+    setIsOpen(false);
+    navigate(`/${hash}`);
   };
 
   return (
-    <nav className="bg-white shadow-md fixed w-full z-50">
+    <nav className="bg-white/95 backdrop-blur-sm shadow-sm fixed w-full z-50 border-b border-gray-100">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16">
           <div className="flex items-center">
@@ -29,26 +32,36 @@ const Navbar: React.FC = () => {
 
           {/* Desktop Menu */}
           <div className="hidden md:flex items-center space-x-8">
-            <Link to="/#features" className="text-gray-700 hover:text-blue-600 transition">
+            <button
+              type="button"
+              onClick={() => handleSectionLink('#features')}
+              className="text-gray-700 hover:text-blue-600 transition cursor-pointer"
+            >
               Features
-            </Link>
-            <Link to="/#pricing" className="text-gray-700 hover:text-blue-600 transition">
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSectionLink('#pricing')}
+              className="text-gray-700 hover:text-blue-600 transition cursor-pointer"
+            >
               Pricing
-            </Link>
-            <Link to="/#faq" className="text-gray-700 hover:text-blue-600 transition">
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSectionLink('#faq')}
+              className="text-gray-700 hover:text-blue-600 transition cursor-pointer"
+            >
               FAQ
-            </Link>
+            </button>
             {isAuthenticated ? (
               <>
-                <Link
-                  to="/dashboard"
-                  className="text-gray-700 hover:text-blue-600 transition"
-                >
+                <Link to="/dashboard" className="text-gray-700 hover:text-blue-600 transition">
                   Dashboard
                 </Link>
                 <button
+                  type="button"
                   onClick={handleLogout}
-                  className="text-gray-700 hover:text-blue-600 transition"
+                  className="text-gray-700 hover:text-red-600 transition cursor-pointer"
                 >
                   Logout
                 </button>
@@ -71,14 +84,12 @@ const Navbar: React.FC = () => {
           {/* Mobile menu button */}
           <div className="md:hidden flex items-center">
             <button
+              type="button"
               onClick={() => setIsOpen(!isOpen)}
-              className="text-gray-700 hover:text-blue-600"
+              aria-label="Toggle navigation menu"
+              className="text-gray-700 hover:text-blue-600 p-2"
             >
-              {isOpen ? (
-                <XMarkIcon className="h-6 w-6" />
-              ) : (
-                <Bars3Icon className="h-6 w-6" />
-              )}
+              {isOpen ? <XMarkIcon className="h-6 w-6" /> : <Bars3Icon className="h-6 w-6" />}
             </button>
           </div>
         </div>
@@ -86,34 +97,29 @@ const Navbar: React.FC = () => {
 
       {/* Mobile Menu */}
       {isOpen && (
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -20 }}
-          className="md:hidden bg-white border-t"
-        >
+        <div className="md:hidden bg-white border-t border-gray-100">
           <div className="px-4 pt-2 pb-4 space-y-2">
-            <Link
-              to="/#features"
-              className="block px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
-              onClick={() => setIsOpen(false)}
+            <button
+              type="button"
+              onClick={() => handleSectionLink('#features')}
+              className="block w-full text-left px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
             >
               Features
-            </Link>
-            <Link
-              to="/#pricing"
-              className="block px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
-              onClick={() => setIsOpen(false)}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSectionLink('#pricing')}
+              className="block w-full text-left px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
             >
               Pricing
-            </Link>
-            <Link
-              to="/#faq"
-              className="block px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
-              onClick={() => setIsOpen(false)}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSectionLink('#faq')}
+              className="block w-full text-left px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
             >
               FAQ
-            </Link>
+            </button>
             {isAuthenticated ? (
               <>
                 <Link
@@ -124,9 +130,10 @@ const Navbar: React.FC = () => {
                   Dashboard
                 </Link>
                 <button
+                  type="button"
                   onClick={() => {
-                    handleLogout();
                     setIsOpen(false);
+                    void handleLogout();
                   }}
                   className="block w-full text-left px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
                 >
@@ -152,7 +159,7 @@ const Navbar: React.FC = () => {
               </>
             )}
           </div>
-        </motion.div>
+        </div>
       )}
     </nav>
   );

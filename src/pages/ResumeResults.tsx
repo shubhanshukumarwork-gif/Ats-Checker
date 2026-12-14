@@ -1,53 +1,128 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import DashboardLayout from '../components/dashboard/DashboardLayout';
-import ScoreChart from '../components/results/ScoreChart';
-import ScoreCard from '../components/results/ScoreCard';
-import KeywordAnalysis from '../components/results/KeywordAnalysis';
-import Suggestions from '../components/results/Suggestions';
-import Button from '../components/common/Button';
-import { mockResumeAnalysis } from '../services/resume';
-import { ResumeAnalysis } from '../types';
 import {
   DocumentTextIcon,
   ChartBarIcon,
   AcademicCapIcon,
   BriefcaseIcon,
   CpuChipIcon,
+  ArrowDownTrayIcon,
+  PrinterIcon,
 } from '@heroicons/react/24/outline';
+import DashboardLayout from '../components/dashboard/DashboardLayout';
+import ScoreChart from '../components/results/ScoreChart';
+import ScoreCard from '../components/results/ScoreCard';
+import KeywordAnalysis from '../components/results/KeywordAnalysis';
+import Suggestions from '../components/results/Suggestions';
+import Card from '../components/common/Card';
+import Button from '../components/common/Button';
+import { resumeService } from '../services/resume';
+import type { ResumeAnalysis } from '../types';
+
+function formatTextReport(analysis: ResumeAnalysis): string {
+  const lines: string[] = [
+    'ATSCHECKER — RESUME OPTIMIZATION REPORT',
+    '=======================================',
+    `File: ${analysis.fileName || analysis.resumeId}`,
+    `Analyzed: ${new Date(analysis.createdAt).toLocaleString()}`,
+    analysis.targetRole ? `Target Role: ${analysis.targetRole}` : '',
+    `Engine: ${analysis.analysisSource === 'gemini' ? 'Gemini AI' : 'ATS Parser Engine'}`,
+    '',
+    'SCORE BREAKDOWN',
+    `Overall ATS Score: ${analysis.scores.overall}%`,
+    `- Keyword Match: ${analysis.scores.keywordMatch}%`,
+    `- Formatting:    ${analysis.scores.formatting}%`,
+    `- Skills:        ${analysis.scores.skills}%`,
+    `- Experience:    ${analysis.scores.experience}%`,
+    `- Education:     ${analysis.scores.education}%`,
+    '',
+    analysis.summary ? `SUMMARY\n${analysis.summary}\n` : '',
+    `FOUND KEYWORDS (${analysis.keywords.found.length})`,
+    analysis.keywords.found.join(', ') || 'None',
+    '',
+    `MISSING KEYWORDS (${analysis.keywords.missing.length})`,
+    analysis.keywords.missing.join(', ') || 'None',
+    '',
+    'PRIORITIZED SUGGESTIONS',
+    ...analysis.suggestions.map(
+      (s, i) => `${i + 1}. [${s.priority.toUpperCase()}] ${s.title} (${s.category})\n   ${s.description}`
+    ),
+  ];
+
+  if (analysis.weakBulletPoints.length > 0) {
+    lines.push(
+      '',
+      'WEAK BULLET POINTS TO STRENGTHEN',
+      ...analysis.weakBulletPoints.map((b, i) => `${i + 1}. ${b}`)
+    );
+  }
+
+  return lines.filter((l) => l !== undefined).join('\n');
+}
 
 const ResumeResults: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [analysis, setAnalysis] = useState<ResumeAnalysis | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    if (id) {
-      // Simulate API call
-      setTimeout(() => {
-        setAnalysis(mockResumeAnalysis(id));
-        setIsLoading(false);
-      }, 500);
+    if (!id) {
+      setIsLoading(false);
+      return;
     }
+
+    let active = true;
+    const load = async () => {
+      try {
+        setIsLoading(true);
+        setError('');
+        const data = await resumeService.getResumeAnalysis(id);
+        if (active) setAnalysis(data);
+      } catch (err) {
+        if (active) setError((err as Error).message || 'Resume analysis not found');
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+
+    void load();
+    return () => {
+      active = false;
+    };
   }, [id]);
+
+  const handleDownloadReport = () => {
+    if (!analysis) return;
+    const report = formatTextReport(analysis);
+    const blob = new Blob([report], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const safeName = (analysis.fileName || 'resume').replace(/\.[^.]+$/, '');
+    link.href = url;
+    link.download = `${safeName}-ats-report.txt`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   if (isLoading) {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
         </div>
       </DashboardLayout>
     );
   }
 
-  if (!analysis) {
+  if (!analysis || error) {
     return (
       <DashboardLayout>
         <div className="text-center py-12">
-          <p className="text-gray-600 mb-4">Resume analysis not found</p>
+          <p className="text-gray-600 mb-4">{error || 'Resume analysis not found'}</p>
           <Button onClick={() => navigate('/dashboard')}>Back to Dashboard</Button>
         </div>
       </DashboardLayout>
@@ -56,26 +131,63 @@ const ResumeResults: React.FC = () => {
 
   return (
     <DashboardLayout>
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
+      <div>
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Resume Analysis</h1>
+            <div className="flex flex-wrap items-center gap-3 mb-2">
+              <h1 className="text-3xl font-bold text-gray-900">Resume Analysis</h1>
+              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">
+                {analysis.analysisSource === 'gemini' ? 'Gemini AI' : 'ATS Engine'}
+              </span>
+              {analysis.targetRole && (
+                <span className="px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
+                  {analysis.targetRole}
+                </span>
+              )}
+            </div>
             <p className="text-gray-600">
+              {analysis.fileName ? `${analysis.fileName} • ` : ''}
               Analyzed on {new Date(analysis.createdAt).toLocaleDateString()}
+              {analysis.wordCount ? ` • ${analysis.wordCount} words` : ''}
             </p>
           </div>
-          <div className="flex space-x-4">
-            <Button variant="outline" onClick={() => navigate('/dashboard')}>
+          <div className="flex flex-wrap gap-3 no-print">
+            <Button variant="outline" size="sm" onClick={() => navigate('/dashboard')}>
               Back to Dashboard
             </Button>
-            <Button>Download Report</Button>
+            <Button variant="outline" size="sm" onClick={() => window.print()}>
+              <PrinterIcon className="h-4 w-4 mr-1.5" />
+              Print / PDF
+            </Button>
+            <Button size="sm" onClick={handleDownloadReport}>
+              <ArrowDownTrayIcon className="h-4 w-4 mr-1.5" />
+              Download Report
+            </Button>
           </div>
         </div>
+
+        {/* Summary & Detected Sections */}
+        {(analysis.summary || (analysis.sectionsDetected && analysis.sectionsDetected.length > 0)) && (
+          <Card className="mb-8">
+            {analysis.summary && <p className="text-gray-700 mb-3">{analysis.summary}</p>}
+            {analysis.sectionsDetected && analysis.sectionsDetected.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 mr-1">
+                  Sections Detected:
+                </span>
+                {analysis.sectionsDetected.map((section) => (
+                  <span
+                    key={section}
+                    className="px-2.5 py-0.5 bg-gray-100 text-gray-700 rounded-full text-xs font-medium"
+                  >
+                    {section}
+                  </span>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
 
         {/* Overall Score */}
         <div className="mb-8">
@@ -85,38 +197,31 @@ const ResumeResults: React.FC = () => {
         {/* Individual Scores */}
         <div className="mb-8">
           <h2 className="text-2xl font-bold text-gray-900 mb-6">Score Breakdown</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
             <ScoreCard
               label="Keyword Match"
               score={analysis.scores.keywordMatch}
               icon={<DocumentTextIcon className="h-5 w-5" />}
-              delay={0}
             />
             <ScoreCard
               label="Formatting"
               score={analysis.scores.formatting}
               icon={<ChartBarIcon className="h-5 w-5" />}
-              delay={0.1}
             />
             <ScoreCard
               label="Skills"
               score={analysis.scores.skills}
               icon={<CpuChipIcon className="h-5 w-5" />}
-              delay={0.2}
             />
             <ScoreCard
               label="Experience"
               score={analysis.scores.experience}
               icon={<BriefcaseIcon className="h-5 w-5" />}
-              delay={0.3}
             />
-          </div>
-          <div className="mt-6">
             <ScoreCard
               label="Education"
               score={analysis.scores.education}
               icon={<AcademicCapIcon className="h-5 w-5" />}
-              delay={0.4}
             />
           </div>
         </div>
@@ -131,7 +236,7 @@ const ResumeResults: React.FC = () => {
           suggestions={analysis.suggestions}
           weakBulletPoints={analysis.weakBulletPoints}
         />
-      </motion.div>
+      </div>
     </DashboardLayout>
   );
 };

@@ -1,6 +1,5 @@
 import React from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { Link, useLocation } from 'react-router-dom';
 import {
   HomeIcon,
   DocumentTextIcon,
@@ -23,27 +22,30 @@ const navItems = [
 
 const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   const location = useLocation();
-  const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, logout, backendMode } = useAuth();
 
-  const handleLogout = () => {
-    logout();
-    navigate('/');
+  const handleLogout = async () => {
+    await logout();
   };
 
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Top Navigation */}
-      <nav className="bg-white shadow-sm fixed w-full z-40">
+      <nav className="bg-white shadow-sm fixed w-full z-40 border-b border-gray-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
-            <div className="flex items-center">
+            <div className="flex items-center space-x-3">
               <Link to="/" className="flex items-center space-x-2">
                 <div className="w-8 h-8 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center">
                   <span className="text-white font-bold text-xl">A</span>
                 </div>
                 <span className="text-xl font-bold text-gray-900">ATSChecker</span>
               </Link>
+              {backendMode === 'local' && (
+                <span className="hidden sm:inline-block px-2 py-0.5 text-xs font-medium bg-indigo-50 text-indigo-700 rounded-full">
+                  Browser Mode
+                </span>
+              )}
             </div>
 
             <div className="flex items-center space-x-4">
@@ -52,8 +54,9 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                 <p className="text-xs text-gray-500 capitalize">{user?.plan} Plan</p>
               </div>
               <button
+                type="button"
                 onClick={handleLogout}
-                className="flex items-center space-x-2 text-gray-700 hover:text-red-600 transition"
+                className="flex items-center space-x-2 text-gray-700 hover:text-red-600 transition cursor-pointer"
               >
                 <ArrowRightOnRectangleIcon className="h-5 w-5" />
                 <span className="hidden sm:inline">Logout</span>
@@ -65,24 +68,23 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
 
       <div className="pt-16 flex">
         {/* Sidebar */}
-        <aside className="w-64 bg-white shadow-sm fixed h-full hidden md:block">
+        <aside className="w-64 bg-white shadow-sm fixed h-full hidden md:block border-r border-gray-100">
           <nav className="mt-8 px-4 space-y-2">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.path;
               return (
-                <Link key={item.path} to={item.path}>
-                  <motion.div
-                    whileHover={{ x: 4 }}
-                    className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition ${
-                      isActive
-                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white'
-                        : 'text-gray-700 hover:bg-gray-100'
-                    }`}
-                  >
-                    <Icon className="h-5 w-5" />
-                    <span className="font-medium">{item.name}</span>
-                  </motion.div>
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-all duration-150 ${
+                    isActive
+                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
+                      : 'text-gray-700 hover:bg-gray-100 hover:translate-x-1'
+                  }`}
+                >
+                  <Icon className="h-5 w-5" />
+                  <span className="font-medium">{item.name}</span>
                 </Link>
               );
             })}
@@ -90,7 +92,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 md:ml-64 p-8">
+        <main className="flex-1 md:ml-64 p-4 sm:p-8 pb-24 md:pb-8">
           <div className="max-w-7xl mx-auto">{children}</div>
         </main>
       </div>

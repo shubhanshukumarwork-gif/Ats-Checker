@@ -1,12 +1,11 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import {
   ExclamationTriangleIcon,
   LightBulbIcon,
   InformationCircleIcon,
 } from '@heroicons/react/24/outline';
 import Card from '../common/Card';
-import { Suggestion } from '../../types';
+import type { Suggestion } from '../../types';
 
 interface SuggestionsProps {
   suggestions: Suggestion[];
@@ -42,27 +41,21 @@ const Suggestions: React.FC<SuggestionsProps> = ({ suggestions, weakBulletPoints
 
   return (
     <div className="space-y-6">
-      {/* AI Suggestions */}
       <Card>
-        <h3 className="text-xl font-semibold text-gray-900 mb-6">
-          AI-Powered Suggestions
-        </h3>
+        <h3 className="text-xl font-semibold text-gray-900 mb-6">Prioritized Suggestions</h3>
         <div className="space-y-4">
-          {suggestions.map((suggestion, index) => (
-            <motion.div
+          {suggestions.map((suggestion) => (
+            <div
               key={suggestion.id}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3, delay: index * 0.1 }}
               className="p-4 bg-gray-50 rounded-lg border border-gray-200"
             >
               <div className="flex items-start space-x-3">
-                <div className="mt-1">{getPriorityIcon(suggestion.priority)}</div>
+                <div className="mt-1 flex-shrink-0">{getPriorityIcon(suggestion.priority)}</div>
                 <div className="flex-1">
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between gap-2 mb-2">
                     <h4 className="font-semibold text-gray-900">{suggestion.title}</h4>
                     <span
-                      className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityBadge(
+                      className={`px-2 py-1 rounded-full text-xs font-medium capitalize ${getPriorityBadge(
                         suggestion.priority
                       )}`}
                     >
@@ -75,12 +68,11 @@ const Suggestions: React.FC<SuggestionsProps> = ({ suggestions, weakBulletPoints
                   </div>
                 </div>
               </div>
-            </motion.div>
+            </div>
           ))}
         </div>
       </Card>
 
-      {/* Weak Bullet Points */}
       {weakBulletPoints.length > 0 && (
         <Card>
           <h3 className="text-xl font-semibold text-gray-900 mb-6">
@@ -88,24 +80,21 @@ const Suggestions: React.FC<SuggestionsProps> = ({ suggestions, weakBulletPoints
           </h3>
           <div className="space-y-3">
             {weakBulletPoints.map((bullet, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.3, delay: index * 0.1 }}
+              <div
+                key={`${index}-${bullet.slice(0, 20)}`}
                 className="p-4 bg-orange-50 border border-orange-200 rounded-lg"
               >
                 <div className="flex items-start space-x-3">
                   <ExclamationTriangleIcon className="h-5 w-5 text-orange-500 mt-0.5 flex-shrink-0" />
                   <div>
-                    <p className="text-sm text-gray-700 mb-2">{bullet}</p>
+                    <p className="text-sm text-gray-800 mb-2">{bullet}</p>
                     <p className="text-xs text-gray-600">
-                      💡 <strong>Tip:</strong> Make this more specific with metrics,
-                      achievements, or quantifiable results.
+                      <strong>Tip:</strong> Rewrite starting with a strong action verb and include
+                      measurable outcomes (metrics, latency, users, or scope).
                     </p>
                   </div>
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
         </Card>

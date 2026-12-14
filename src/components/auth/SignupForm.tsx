@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { useAuth } from '../../contexts/AuthContext';
 import Button from '../common/Button';
 import Card from '../common/Card';
@@ -14,7 +13,12 @@ interface SignupFormData {
 }
 
 const SignupForm: React.FC = () => {
-  const { register, handleSubmit, watch, formState: { errors } } = useForm<SignupFormData>();
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<SignupFormData>();
   const { signup } = useAuth();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
@@ -29,19 +33,14 @@ const SignupForm: React.FC = () => {
       await signup(data.name, data.email, data.password);
       navigate('/dashboard');
     } catch (err) {
-      setError('An error occurred. Please try again.');
+      setError((err as Error).message || 'An error occurred. Please try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-      className="w-full max-w-md"
-    >
+    <div className="w-full max-w-md">
       <Card>
         <div className="text-center mb-8">
           <h2 className="text-3xl font-bold text-gray-900 mb-2">Create Account</h2>
@@ -49,12 +48,15 @@ const SignupForm: React.FC = () => {
         </div>
 
         {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
+          <div
+            role="alert"
+            className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm"
+          >
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
           <div>
             <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-2">
               Full Name
@@ -69,8 +71,9 @@ const SignupForm: React.FC = () => {
               })}
               type="text"
               id="name"
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-transparent"
-              placeholder="John Doe"
+              autoComplete="name"
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none"
+              placeholder="Shubhanshu Arya"
             />
             {errors.name && (
               <p className="mt-1 text-sm text-red-600">{errors.name.message}</p>
@@ -91,7 +94,8 @@ const SignupForm: React.FC = () => {
               })}
               type="email"
               id="email"
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+              autoComplete="email"
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none"
               placeholder="you@example.com"
             />
             {errors.email && (
@@ -110,11 +114,16 @@ const SignupForm: React.FC = () => {
                   value: 8,
                   message: 'Password must be at least 8 characters',
                 },
+                maxLength: {
+                  value: 128,
+                  message: 'Password must not exceed 128 characters',
+                },
               })}
               type="password"
               id="password"
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-transparent"
-              placeholder="Create a password"
+              autoComplete="new-password"
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none"
+              placeholder="At least 8 characters"
             />
             {errors.password && (
               <p className="mt-1 text-sm text-red-600">{errors.password.message}</p>
@@ -122,7 +131,10 @@ const SignupForm: React.FC = () => {
           </div>
 
           <div>
-            <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-2">
+            <label
+              htmlFor="confirmPassword"
+              className="block text-sm font-medium text-gray-700 mb-2"
+            >
               Confirm Password
             </label>
             <input
@@ -132,31 +144,13 @@ const SignupForm: React.FC = () => {
               })}
               type="password"
               id="confirmPassword"
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+              autoComplete="new-password"
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none"
               placeholder="Confirm your password"
             />
             {errors.confirmPassword && (
               <p className="mt-1 text-sm text-red-600">{errors.confirmPassword.message}</p>
             )}
-          </div>
-
-          <div className="flex items-start">
-            <input
-              type="checkbox"
-              id="terms"
-              className="mt-1 rounded border-gray-300 text-blue-600 focus:ring-blue-600"
-              required
-            />
-            <label htmlFor="terms" className="ml-2 text-sm text-gray-600">
-              I agree to the{' '}
-              <a href="#" className="text-blue-600 hover:text-blue-700">
-                Terms of Service
-              </a>{' '}
-              and{' '}
-              <a href="#" className="text-blue-600 hover:text-blue-700">
-                Privacy Policy
-              </a>
-            </label>
           </div>
 
           <Button type="submit" fullWidth isLoading={isLoading}>
@@ -173,7 +167,7 @@ const SignupForm: React.FC = () => {
           </p>
         </div>
       </Card>
-    </motion.div>
+    </div>
   );
 };
 

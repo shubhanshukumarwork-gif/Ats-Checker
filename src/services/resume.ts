@@ -1,98 +1,93 @@
-import { api } from './api';
-import { Resume, ResumeAnalysis } from '../types';
+import { api, extractApiError, isBackendUnavailableError } from './api';
+import { localFallbackService } from './localFallback';
+import type { Resume, ResumeAnalysis } from '../types';
+
+export interface UploadAnalysisOptions {
+  jobDescription?: string;
+  targetRole?: string;
+}
 
 export const resumeService = {
-  uploadResume: async (file: File): Promise<Resume> => {
+  uploadResume: async (
+    file: File,
+    options?: UploadAnalysisOptions
+  ): Promise<{ resume: Resume; analysis: ResumeAnalysis }> => {
     const formData = new FormData();
     formData.append('resume', file);
+    if (options?.jobDescription) formData.append('jobDescription', options.jobDescription);
+    if (options?.targetRole) formData.append('targetRole', options.targetRole);
 
-    const response = await api.post('/resumes/upload', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    try {
+      const response = await api.post<{ resume: Resume; analysis: ResumeAnalysis }>(
+        '/resumes/upload',
+        formData
+      );
+      return response.data;
+    } catch (err) {
+      if (isBackendUnavailableError(err)) {
+        return localFallbackService.uploadResume(file, options);
+      }
+      throw new Error(extractApiError(err, 'Failed to upload and analyze resume.'));
+    }
+  },
 
-    return response.data;
+  analyzeText: async (
+    resumeText: string,
+    fileName = 'Pasted_Resume.txt',
+    options?: UploadAnalysisOptions
+  ): Promise<{ resume: Resume; analysis: ResumeAnalysis }> => {
+    try {
+      const response = await api.post<{ resume: Resume; analysis: ResumeAnalysis }>(
+        '/resumes/analyze-text',
+        {
+          resumeText,
+          fileName,
+          jobDescription: options?.jobDescription,
+          targetRole: options?.targetRole,
+        }
+      );
+      return response.data;
+    } catch (err) {
+      if (isBackendUnavailableError(err)) {
+        return localFallbackService.analyzeText(resumeText, fileName, options);
+      }
+      throw new Error(extractApiError(err, 'Failed to analyze resume text.'));
+    }
   },
 
   getResumes: async (): Promise<Resume[]> => {
-    const response = await api.get('/resumes');
-    return response.data;
+    try {
+      const response = await api.get<Resume[]>('/resumes');
+      return response.data;
+    } catch (err) {
+      if (isBackendUnavailableError(err)) {
+        return localFallbackService.getResumes();
+      }
+      throw new Error(extractApiError(err, 'Failed to load resume history.'));
+    }
   },
 
   getResumeAnalysis: async (resumeId: string): Promise<ResumeAnalysis> => {
-    const response = await api.get(`/resumes/${resumeId}/analysis`);
-    return response.data;
+    try {
+      const response = await api.get<ResumeAnalysis>(`/resumes/${resumeId}/analysis`);
+      return response.data;
+    } catch (err) {
+      if (isBackendUnavailableError(err)) {
+        return localFallbackService.getAnalysis(resumeId);
+      }
+      throw new Error(extractApiError(err, 'Resume analysis not found.'));
+    }
   },
 
   deleteResume: async (resumeId: string): Promise<void> => {
-    await api.delete(`/resumes/${resumeId}`);
+    try {
+      await api.delete(`/resumes/${resumeId}`);
+    } catch (err) {
+      if (isBackendUnavailableError(err)) {
+        localFallbackService.deleteResume(resumeId);
+        return;
+      }
+      throw new Error(extractApiError(err, 'Failed to delete resume.'));
+    }
   },
 };
-
-// Mock data for development
-export const mockResumeAnalysis = (resumeId: string): ResumeAnalysis => ({
-  id: 'analysis-1',
-  resumeId,
-  scores: {
-    overall: 78,
-    keywordMatch: 72,
-    formatting: 85,
-    skills: 80,
-    experience: 75,
-    education: 70,
-  },
-  keywords: {
-    found: ['JavaScript', 'React', 'TypeScript', 'Node.js', 'API', 'Git'],
-    missing: ['Docker', 'Kubernetes', 'AWS', 'CI/CD', 'Microservices'],
-    matchPercentage: 72,
-  },
-  suggestions: [
-    {
-      id: '1',
-      type: 'missing_keyword',
-      category: 'Technical Skills',
-      title: 'Add Cloud Technologies',
-      description: 'Include cloud platforms like AWS, Azure, or GCP to match modern job requirements.',
-      priority: 'high',
-    },
-    {
-      id: '2',
-      type: 'weak_bullet',
-      category: 'Experience',
-      title: 'Quantify Achievements',
-      description: 'Add specific metrics and numbers to your accomplishments (e.g., "Increased performance by 40%")',
-      priority: 'high',
-    },
-    {
-      id: '3',
-      type: 'improvement',
-      category: 'Formatting',
-      title: 'Consistent Date Format',
-      description: 'Use a consistent date format throughout your resume (MM/YYYY recommended).',
-      priority: 'medium',
-    },
-    {
-      id: '4',
-      type: 'missing_keyword',
-      category: 'Technical Skills',
-      title: 'DevOps Skills',
-      description: 'Add DevOps tools like Docker, Kubernetes, or Jenkins to strengthen your profile.',
-      priority: 'medium',
-    },
-    {
-      id: '5',
-      type: 'improvement',
-      category: 'Education',
-      title: 'Include Certifications',
-      description: 'Add relevant certifications to demonstrate continuous learning.',
-      priority: 'low',
-    },
-  ],
-  weakBulletPoints: [
-    'Worked on various projects using React',
-    'Responsible for development tasks',
-    'Helped team with code reviews',
-  ],
-  createdAt: new Date().toISOString(),
-});

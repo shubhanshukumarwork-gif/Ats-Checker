@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { CheckIcon } from '@heroicons/react/24/solid';
 import { useNavigate } from 'react-router-dom';
 import Card from '../common/Card';
@@ -12,16 +11,12 @@ const plans = [
     period: '/month',
     description: 'Perfect for trying out our service',
     features: [
-      '1 resume analysis per month',
-      'Basic ATS score',
-      'Keyword analysis',
-      'Email support',
+      'PDF & DOCX parsing',
+      'ATS score breakdown',
+      'Keyword gap analysis',
+      'Downloadable text report',
     ],
-    notIncluded: [
-      'Advanced suggestions',
-      'Priority support',
-      'Multiple resume versions',
-    ],
+    notIncluded: ['Unlimited history', 'Priority AI queue', 'Team analytics'],
     cta: 'Get Started',
     popular: false,
   },
@@ -34,11 +29,10 @@ const plans = [
       'Unlimited resume analyses',
       'Detailed ATS scoring',
       'AI-powered suggestions',
-      'Keyword optimization',
+      'Job description matching',
       'Format analysis',
-      'Resume history',
-      'Priority email support',
-      'Export reports',
+      'Resume history & trends',
+      'Export & print reports',
     ],
     notIncluded: [],
     cta: 'Start Free Trial',
@@ -57,7 +51,6 @@ const plans = [
       'Dedicated support',
       'Custom integrations',
       'Advanced analytics',
-      'Onboarding assistance',
     ],
     notIncluded: [],
     cta: 'Contact Sales',
@@ -71,34 +64,21 @@ const Pricing: React.FC = () => {
   return (
     <section id="pricing" className="py-20 bg-gradient-to-br from-gray-50 to-blue-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="text-center mb-16"
-        >
+        <div className="text-center mb-16">
           <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
             Simple, Transparent Pricing
           </h2>
           <p className="text-xl text-gray-600 max-w-3xl mx-auto">
             Choose the plan that works best for you
           </p>
-        </motion.div>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {plans.map((plan, index) => (
-            <motion.div
-              key={plan.name}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: index * 0.1 }}
-              className="relative"
-            >
+          {plans.map((plan) => (
+            <div key={plan.name} className="relative">
               {plan.popular && (
-                <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-                  <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 py-1 rounded-full text-sm font-semibold">
+                <div className="absolute -top-4 left-1/2 transform -translate-x-1/2 z-10">
+                  <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 py-1 rounded-full text-sm font-semibold shadow-sm">
                     Most Popular
                   </span>
                 </div>
@@ -106,7 +86,7 @@ const Pricing: React.FC = () => {
 
               <Card
                 padding="lg"
-                className={plan.popular ? 'border-2 border-blue-600' : ''}
+                className={plan.popular ? 'border-2 border-blue-600 h-full' : 'h-full'}
               >
                 <div className="text-center mb-8">
                   <h3 className="text-2xl font-bold text-gray-900 mb-2">{plan.name}</h3>
@@ -140,21 +120,9 @@ const Pricing: React.FC = () => {
                   {plan.cta}
                 </Button>
               </Card>
-            </motion.div>
+            </div>
           ))}
         </div>
-
-        <motion.div
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6, delay: 0.4 }}
-          className="text-center mt-12"
-        >
-          <p className="text-gray-600">
-            All plans include a 14-day free trial. No credit card required.
-          </p>
-        </motion.div>
       </div>
     </section>
   );

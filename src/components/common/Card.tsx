@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import clsx from 'clsx';
 
 interface CardProps {
@@ -21,22 +20,17 @@ const Card: React.FC<CardProps> = ({
     lg: 'p-8',
   };
 
-  const Component = hover ? motion.div : 'div';
-
   return (
-    <Component
-      {...(hover && {
-        whileHover: { y: -4, boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' },
-        transition: { duration: 0.2 },
-      })}
+    <div
       className={clsx(
-        'bg-white rounded-xl shadow-md',
+        'bg-white rounded-xl shadow-md border border-gray-100',
+        hover && 'transition-all duration-200 hover:-translate-y-1 hover:shadow-xl',
         paddings[padding],
         className
       )}
     >
       {children}
-    </Component>
+    </div>
   );
 };
 
