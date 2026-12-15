@@ -44,6 +44,7 @@ const Showcase: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [roleFilter, setRoleFilter] = useState('all');
   const [levelFilter, setLevelFilter] = useState('all');
+  const [onlyRealProfiles, setOnlyRealProfiles] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewTab, setPreviewTab] = useState<'formatted' | 'raw' | 'latex'>('formatted');
   const [visibleCount, setVisibleCount] = useState(PAGE_BATCH_SIZE);
@@ -80,6 +81,9 @@ const Showcase: React.FC = () => {
 
   const filtered = useMemo(() => {
     return items.filter((item) => {
+      if (onlyRealProfiles && !item.isRealProfile && !item.linkedinUrl && !item.githubUrl) {
+        return false;
+      }
       if (roleFilter !== 'all' && !item.targetRole.toLowerCase().includes(roleFilter)) {
         return false;
       }
@@ -87,7 +91,7 @@ const Showcase: React.FC = () => {
       if (levelFilter !== 'all' && item.experienceLevel !== levelFilter) return false;
       return true;
     });
-  }, [items, roleFilter, levelFilter]);
+  }, [items, roleFilter, levelFilter, onlyRealProfiles]);
 
   useEffect(() => {
     setVisibleCount(PAGE_BATCH_SIZE);
@@ -285,6 +289,17 @@ const Showcase: React.FC = () => {
                 {lvl.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => setOnlyRealProfiles((prev) => !prev)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer border ${
+                onlyRealProfiles
+                  ? 'bg-[#e8f3ef] text-[#0f6b56] border-[#0f6b56]'
+                  : 'bg-white text-[#4a5953] border-[#d6cfc2] hover:text-[#142822]'
+              }`}
+            >
+              Verified Profiles Only
+            </button>
           </div>
         </div>
       </Card>
@@ -392,7 +407,7 @@ const Showcase: React.FC = () => {
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#e8f3ef] text-[#0f6b56] text-xs font-semibold hover:bg-[#d8ece5] transition"
                         >
-                          <span>LinkedIn Profile</span>
+                          <span>Verified LinkedIn</span>
                           <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" />
                         </a>
                       )}
@@ -403,9 +418,14 @@ const Showcase: React.FC = () => {
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#f3efe7] text-[#142822] text-xs font-semibold hover:bg-[#e7e1d5] transition"
                         >
-                          <span>GitHub Profile</span>
+                          <span>Verified GitHub</span>
                           <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" />
                         </a>
+                      )}
+                      {!activeItem.linkedinUrl && !activeItem.githubUrl && (
+                        <span className="inline-flex items-center px-3 py-1.5 rounded-lg bg-[#f3efe7] text-[#4a5953] text-xs font-medium">
+                          Role Benchmark Sample (No personal profile linked)
+                        </span>
                       )}
                     </div>
                   </div>

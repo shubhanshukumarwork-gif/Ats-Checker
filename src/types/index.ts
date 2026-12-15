@@ -92,6 +92,7 @@ export interface ShowcaseResume {
   templateId?: string;
   templateName?: string;
   sourceLabel: string;
+  isRealProfile?: boolean;
   linkedinUrl?: string;
   githubUrl?: string;
   portfolioUrl?: string;

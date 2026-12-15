@@ -267,6 +267,7 @@ B.Tech in Computer Science - KIET Group of Institutions (2023 - 2027)`;
       templateId: 'jakes-overleaf',
       templateName: "Jake's Resume (Overleaf Classic)",
       sourceLabel: 'Community Opt-In (PII Scrubbed)',
+      isRealProfile: true,
       linkedinUrl: params.linkedinUrl?.startsWith('https://') ? params.linkedinUrl : undefined,
       githubUrl: params.githubUrl?.startsWith('https://') ? params.githubUrl : undefined,
       whyItScoredHigh: [
@@ -347,6 +348,7 @@ B.Tech in Computer Science - KIET Group of Institutions (2023 - 2027)`;
       templateId: 'jakes-overleaf',
       templateName: "Jake's Resume (Overleaf Classic)",
       sourceLabel: 'Public GitHub Profile',
+      isRealProfile: true,
       githubUrl: profile.html_url || `https://github.com/${cleanUser}`,
       linkedinUrl: params.linkedinUrl?.startsWith('https://') ? params.linkedinUrl : undefined,
       whyItScoredHigh: [

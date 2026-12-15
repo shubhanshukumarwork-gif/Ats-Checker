@@ -239,6 +239,9 @@ const Features: React.FC = () => {
                           GitHub
                         </a>
                       )}
+                      {!item.linkedinUrl && !item.githubUrl && (
+                        <span className="text-[#8c8578] font-medium">Role Benchmark</span>
+                      )}
                     </div>
                     <button
                       type="button"

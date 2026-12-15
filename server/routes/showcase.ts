@@ -37,12 +37,14 @@ export function createShowcaseRouter(): Router {
 
   // Explicit opt-in submission of a user's own high-scoring (80%+) resume (PII automatically scrubbed)
   router.post('/submit', requireAuth, (req: Request, res: Response) => {
-    const { resumeId, displayName, headline, linkedinUrl, githubUrl } = req.body as {
+    const { resumeId, displayName, headline, linkedinUrl, githubUrl, templateId, templateName } = req.body as {
       resumeId?: string;
       displayName?: string;
       headline?: string;
       linkedinUrl?: string;
       githubUrl?: string;
+      templateId?: string;
+      templateName?: string;
     };
 
     if (!resumeId || typeof resumeId !== 'string') {
@@ -82,7 +84,10 @@ export function createShowcaseRouter(): Router {
       experienceLevel: analysis.experienceLevel || 'fresher',
       companyTier: analysis.companyTier || 'standard',
       atsScore: analysis.scores.overall,
+      templateId: templateId || 'jakes-overleaf',
+      templateName: templateName || "Jake's Resume (Overleaf Classic)",
       sourceLabel: 'Community Opt-In (PII Scrubbed)',
+      isRealProfile: true,
       linkedinUrl: safeLinkedin,
       githubUrl: safeGithub,
       whyItScoredHigh: [
@@ -187,7 +192,10 @@ export function createShowcaseRouter(): Router {
         experienceLevel: 'fresher',
         companyTier: 'standard',
         atsScore: analysis.scores.overall,
+        templateId: 'jakes-overleaf',
+        templateName: "Jake's Resume (Overleaf Classic)",
         sourceLabel: 'Public GitHub Profile',
+        isRealProfile: true,
         githubUrl: profile.html_url || `https://github.com/${cleanUser}`,
         linkedinUrl: validateSafeProfileUrl(linkedinUrl, ['linkedin.com']),
         portfolioUrl: validateSafeProfileUrl(profile.blog),
