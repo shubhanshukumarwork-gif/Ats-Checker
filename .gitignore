@@ -4,6 +4,6 @@ dist
 .env
 .env.*
 .session_secret
-data
+/data
 Ats-Checker
 .DS_Store
