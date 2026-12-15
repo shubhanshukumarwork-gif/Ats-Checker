@@ -1,29 +1,34 @@
 import { describe, it, expect } from 'vitest';
-import { runDeterministicAtsAnalysis } from '../atsEngine.ts';
+import { generateResumeFixReply, runDeterministicAtsAnalysis } from '../atsEngine.ts';
+import { TOP_10_RESUME_TEMPLATES } from '../../data/resumeTemplates.ts';
 
-describe('runDeterministicAtsAnalysis', () => {
+describe('runDeterministicAtsAnalysis & templates', () => {
   it('scores a strong targeted resume higher than a sparse resume', () => {
     const strong = runDeterministicAtsAnalysis({
       resumeId: 'r-strong',
       fileName: 'strong.pdf',
       targetRole: 'Full Stack Developer',
+      experienceLevel: 'fresher',
+      companyTier: 'standard',
       jobDescription: 'React TypeScript Node.js Express Docker AWS REST API SQL',
       resumeText: `Jane Doe | jane@example.com | +1 555-123-4567 | github.com/jane
 SUMMARY
-Full Stack Engineer with 3+ years building web applications.
+Full Stack Engineer building web applications.
 TECHNICAL SKILLS
 React, TypeScript, Node.js, Express, REST API, SQL, Docker, AWS, Git
-EXPERIENCE
+PROJECTS
 - Architected 12 REST API endpoints cutting p95 latency by 42%.
 - Shipped TypeScript React dashboard used by 15,000+ monthly active users.
 EDUCATION
-B.S. in Computer Science, 2023`,
+B.S. in Computer Science, 2025`,
     });
 
     const sparse = runDeterministicAtsAnalysis({
       resumeId: 'r-sparse',
       fileName: 'sparse.pdf',
       targetRole: 'Full Stack Developer',
+      experienceLevel: 'fresher',
+      companyTier: 'standard',
       jobDescription: 'React TypeScript Node.js Express Docker AWS REST API SQL',
       resumeText: `John
 - Responsible for general office tasks
@@ -31,9 +36,40 @@ B.S. in Computer Science, 2023`,
     });
 
     expect(strong.scores.overall).toBeGreaterThan(sparse.scores.overall);
+    expect(strong.passVerdict?.threshold).toBe(70);
     expect(strong.keywords.found).toContain('React');
     expect(strong.keywords.found).toContain('AWS');
     expect(sparse.weakBulletPoints.length).toBeGreaterThan(0);
-    expect(sparse.suggestions.some((s) => s.priority === 'high')).toBe(true);
+    expect(sparse.passVerdict?.willPass).toBe(false);
+  });
+
+  it('calibrates FAANG tier with 80% threshold and generates XYZ fix coaching', () => {
+    const faang = runDeterministicAtsAnalysis({
+      resumeId: 'r-faang',
+      fileName: 'faang.pdf',
+      targetRole: 'Full Stack Developer',
+      experienceLevel: 'mid',
+      companyTier: 'faang',
+      resumeText: `Alex Rivera | alex@example.com | +1 555-999-8888
+SUMMARY
+Software Engineer
+EXPERIENCE
+- Worked on React frontend features
+EDUCATION
+B.S. Computer Science 2022`,
+    });
+
+    expect(faang.passVerdict?.threshold).toBe(80);
+    expect(faang.keywords.missing.length).toBeGreaterThan(0);
+
+    const bulletFix = generateResumeFixReply({
+      question: 'Rewrite my weak bullets using XYZ formula',
+      analysis: faang,
+    });
+    expect(bulletFix).toContain('Worked on React frontend features');
+
+    expect(TOP_10_RESUME_TEMPLATES).toHaveLength(10);
+    const uniqueIds = new Set(TOP_10_RESUME_TEMPLATES.map((t) => t.id));
+    expect(uniqueIds.size).toBe(10);
   });
 });

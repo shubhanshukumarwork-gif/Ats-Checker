@@ -1,3 +1,6 @@
+export type ExperienceLevel = 'fresher' | 'mid' | 'senior';
+export type CompanyTier = 'standard' | 'faang';
+
 export interface User {
   id: string;
   name: string;
@@ -13,6 +16,8 @@ export interface Resume {
   status: 'processing' | 'completed' | 'failed';
   fileUrl?: string;
   targetRole?: string;
+  experienceLevel?: ExperienceLevel;
+  companyTier?: CompanyTier;
   analysisSource?: 'gemini' | 'heuristic';
 }
 
@@ -40,18 +45,37 @@ export interface KeywordAnalysis {
   matchPercentage: number;
 }
 
+export interface PassCheckItem {
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface PassVerdict {
+  status: 'strong_pass' | 'borderline' | 'needs_revision';
+  label: string;
+  threshold: number;
+  willPass: boolean;
+  summary: string;
+  checklist: PassCheckItem[];
+}
+
 export interface ResumeAnalysis {
   id: string;
   resumeId: string;
   fileName?: string;
   targetRole?: string;
+  experienceLevel?: ExperienceLevel;
+  companyTier?: CompanyTier;
   analysisSource?: 'gemini' | 'heuristic';
   summary?: string;
   wordCount?: number;
   sectionsDetected?: string[];
+  extractedTextSnippet?: string;
   scores: ATSScore;
   keywords: KeywordAnalysis;
   suggestions: Suggestion[];
   weakBulletPoints: string[];
+  passVerdict?: PassVerdict;
   createdAt: string;
 }

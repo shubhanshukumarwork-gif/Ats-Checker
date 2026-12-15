@@ -1,6 +1,9 @@
 import { GoogleGenAI } from '@google/genai';
-import type { ResumeAnalysis } from '../../src/types/index.ts';
-import { runDeterministicAtsAnalysis } from '../../src/utils/atsEngine.ts';
+import type { CompanyTier, ExperienceLevel, ResumeAnalysis } from '../../src/types/index.ts';
+import {
+  generateResumeFixReply,
+  runDeterministicAtsAnalysis,
+} from '../../src/utils/atsEngine.ts';
 
 const GEMINI_TIMEOUT_MS = 4500;
 
@@ -80,7 +83,7 @@ function clampScore(value: unknown, fallback: number): number {
 
 /**
  * Analyzes resume text using Gemini API (gemini-4-hydrogen) when GEMINI_API_KEY is available,
- * falling back cleanly to the deterministic ATS engine if unconfigured or timed out.
+ * falling back cleanly to the calibrated deterministic ATS engine if unconfigured or timed out.
  */
 export async function analyzeResumeContent(params: {
   resumeId: string;
@@ -88,6 +91,8 @@ export async function analyzeResumeContent(params: {
   resumeText: string;
   jobDescription?: string;
   targetRole?: string;
+  experienceLevel?: ExperienceLevel;
+  companyTier?: CompanyTier;
 }): Promise<ResumeAnalysis> {
   const baseline = runDeterministicAtsAnalysis(params);
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
@@ -103,7 +108,9 @@ export async function analyzeResumeContent(params: {
 
     const prompt = [
       'You are an expert ATS (Applicant Tracking System) analyzer and technical recruiter.',
-      'Analyze the provided resume text accurately without inventing skills or facts not in the text.',
+      'Evaluate the resume strictly without inventing facts not present in the resume text.',
+      `Experience Level: ${params.experienceLevel || 'fresher'}`,
+      `Target Company Tier: ${params.companyTier === 'faang' ? 'FAANG / Big Tech (strict Google XYZ metrics, CS fundamentals, 1-page density)' : 'Standard Industry'}`,
       params.targetRole ? `Target Role: ${params.targetRole}` : '',
       truncatedJd ? `Target Job Description:\n${truncatedJd}` : '',
       `Resume Text:\n${truncatedResume}`,
@@ -140,9 +147,10 @@ export async function analyzeResumeContent(params: {
     return {
       ...baseline,
       analysisSource: 'gemini',
-      summary: typeof parsed.summary === 'string' && parsed.summary.trim()
-        ? parsed.summary.trim()
-        : baseline.summary,
+      summary:
+        typeof parsed.summary === 'string' && parsed.summary.trim()
+          ? parsed.summary.trim()
+          : baseline.summary,
       scores: {
         overall: clampScore(parsed.scores.overall, baseline.scores.overall),
         keywordMatch: clampScore(parsed.scores.keywordMatch, baseline.scores.keywordMatch),
@@ -185,4 +193,64 @@ export async function analyzeResumeContent(params: {
     console.warn('[atsAnalyzer] Gemini fallback to deterministic engine:', (err as Error).message);
     return baseline;
   }
+}
+
+/**
+ * Generates an instant resume fix response using Gemini when configured, or the free deterministic coach.
+ */
+export async function generateResumeChatAnswer(params: {
+  question: string;
+  analysis?: ResumeAnalysis | null;
+}): Promise<{ reply: string; source: 'gemini' | 'assistant' }> {
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  if (!apiKey) {
+    return {
+      reply: generateResumeFixReply(params),
+      source: 'assistant',
+    };
+  }
+
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    const context = params.analysis
+      ? JSON.stringify({
+          scores: params.analysis.scores,
+          experienceLevel: params.analysis.experienceLevel,
+          companyTier: params.analysis.companyTier,
+          targetRole: params.analysis.targetRole,
+          foundKeywords: params.analysis.keywords.found,
+          missingKeywords: params.analysis.keywords.missing,
+          weakBulletPoints: params.analysis.weakBulletPoints,
+          suggestions: params.analysis.suggestions,
+        })
+      : 'No resume analyzed yet.';
+
+    const prompt = [
+      'You are a concise, helpful, 100% free ATS Resume Fix Assistant.',
+      'Help the user fix their actual resume mistakes using Google XYZ bullet formatting and truthful keyword placement.',
+      `Resume Analysis Context:\n${context}`,
+      `User Question:\n${params.question.slice(0, 1000)}`,
+    ].join('\n\n');
+
+    const interactionPromise = ai.interactions.create({
+      model: 'gemini-4-hydrogen',
+      input: prompt,
+      store: false,
+    });
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error('Gemini chat timeout')), GEMINI_TIMEOUT_MS);
+    });
+
+    const response = await Promise.race([interactionPromise, timeoutPromise]);
+    if (response.output_text?.trim()) {
+      return { reply: response.output_text.trim(), source: 'gemini' };
+    }
+  } catch (err) {
+    console.warn('[atsAnalyzer] Chat fallback to local assistant:', (err as Error).message);
+  }
+
+  return {
+    reply: generateResumeFixReply(params),
+    source: 'assistant',
+  };
 }

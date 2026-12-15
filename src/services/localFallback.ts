@@ -1,5 +1,14 @@
-import type { Resume, ResumeAnalysis, User } from '../types';
-import { runDeterministicAtsAnalysis } from '../utils/atsEngine';
+import type {
+  CompanyTier,
+  ExperienceLevel,
+  Resume,
+  ResumeAnalysis,
+  User,
+} from '../types';
+import {
+  generateResumeFixReply,
+  runDeterministicAtsAnalysis,
+} from '../utils/atsEngine';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_DOCX_XML_BYTES = 20 * 1024 * 1024;
@@ -7,6 +16,13 @@ const MAX_DOCX_XML_BYTES = 20 * 1024 * 1024;
 const SESSION_USER_KEY = 'ats_browser_profile';
 const SESSION_RESUMES_KEY = 'ats_browser_resumes';
 const SESSION_ANALYSES_KEY = 'ats_browser_analyses';
+
+export interface LocalAnalysisOptions {
+  jobDescription?: string;
+  targetRole?: string;
+  experienceLevel?: ExperienceLevel;
+  companyTier?: CompanyTier;
+}
 
 function readSessionJson<T>(key: string, fallback: T): T {
   if (typeof sessionStorage === 'undefined') return fallback;
@@ -134,6 +150,8 @@ EDUCATION
 B.Tech in Computer Science - KIET Group of Institutions (2023 - 2027)`;
       this.analyzeText(sampleText, 'Sample_FullStack_Resume.pdf', {
         targetRole: 'Full Stack Developer',
+        experienceLevel: 'fresher',
+        companyTier: 'standard',
       });
     }
     return user;
@@ -155,14 +173,14 @@ B.Tech in Computer Science - KIET Group of Institutions (2023 - 2027)`;
   getResumes(): Resume[] {
     return readSessionJson<Resume[]>(SESSION_RESUMES_KEY, []);
   },
-  async uploadResume(file: File, options?: { jobDescription?: string; targetRole?: string }) {
+  async uploadResume(file: File, options?: LocalAnalysisOptions) {
     const text = await extractTextInBrowser(file);
     return this.analyzeText(text, file.name, options);
   },
   analyzeText(
     resumeText: string,
     fileName = 'Pasted_Resume.txt',
-    options?: { jobDescription?: string; targetRole?: string }
+    options?: LocalAnalysisOptions
   ): { resume: Resume; analysis: ResumeAnalysis } {
     const id = `local-${Date.now()}`;
     const analysis = runDeterministicAtsAnalysis({
@@ -171,6 +189,8 @@ B.Tech in Computer Science - KIET Group of Institutions (2023 - 2027)`;
       resumeText,
       jobDescription: options?.jobDescription,
       targetRole: options?.targetRole,
+      experienceLevel: options?.experienceLevel,
+      companyTier: options?.companyTier,
     });
     const resume: Resume = {
       id,
@@ -179,6 +199,8 @@ B.Tech in Computer Science - KIET Group of Institutions (2023 - 2027)`;
       atsScore: analysis.scores.overall,
       status: 'completed',
       targetRole: analysis.targetRole,
+      experienceLevel: analysis.experienceLevel,
+      companyTier: analysis.companyTier,
       analysisSource: 'heuristic',
     };
     const resumes = [resume, ...this.getResumes()];
@@ -203,5 +225,11 @@ B.Tech in Computer Science - KIET Group of Institutions (2023 - 2027)`;
     const analyses = readSessionJson<Record<string, ResumeAnalysis>>(SESSION_ANALYSES_KEY, {});
     delete analyses[id];
     writeSessionJson(SESSION_ANALYSES_KEY, analyses);
+  },
+  chat(question: string, analysis?: ResumeAnalysis | null): { reply: string; source: 'assistant' } {
+    return {
+      reply: generateResumeFixReply({ question, analysis }),
+      source: 'assistant',
+    };
   },
 };

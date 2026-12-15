@@ -6,6 +6,7 @@ import {
   ChartBarIcon,
   Cog6ToothIcon,
   ArrowRightOnRectangleIcon,
+  Squares2X2Icon,
 } from '@heroicons/react/24/outline';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -15,6 +16,7 @@ interface DashboardLayoutProps {
 
 const navItems = [
   { name: 'Dashboard', path: '/dashboard', icon: HomeIcon },
+  { name: 'Builder (10)', path: '/dashboard/builder', icon: Squares2X2Icon },
   { name: 'My Resumes', path: '/dashboard/resumes', icon: DocumentTextIcon },
   { name: 'Analytics', path: '/dashboard/analytics', icon: ChartBarIcon },
   { name: 'Settings', path: '/dashboard/settings', icon: Cog6ToothIcon },
@@ -46,12 +48,15 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                   Browser Mode
                 </span>
               )}
+              <span className="hidden md:inline-block px-2 py-0.5 text-xs font-medium bg-green-50 text-green-700 rounded-full">
+                100% Free
+              </span>
             </div>
 
             <div className="flex items-center space-x-4">
               <div className="text-right hidden sm:block">
                 <p className="text-sm font-medium text-gray-900">{user?.name}</p>
-                <p className="text-xs text-gray-500 capitalize">{user?.plan} Plan</p>
+                <p className="text-xs text-gray-500 capitalize">Free Full Access</p>
               </div>
               <button
                 type="button"
@@ -99,7 +104,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
 
       {/* Mobile Bottom Navigation */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-40">
-        <div className="grid grid-cols-4 gap-1">
+        <div className="grid grid-cols-5 gap-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.path;
@@ -107,12 +112,12 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex flex-col items-center justify-center py-3 ${
+                className={`flex flex-col items-center justify-center py-2.5 ${
                   isActive ? 'text-blue-600' : 'text-gray-600'
                 }`}
               >
-                <Icon className="h-6 w-6" />
-                <span className="text-xs mt-1">{item.name}</span>
+                <Icon className="h-5 w-5" />
+                <span className="text-[11px] mt-1 truncate max-w-full px-1">{item.name}</span>
               </Link>
             );
           })}

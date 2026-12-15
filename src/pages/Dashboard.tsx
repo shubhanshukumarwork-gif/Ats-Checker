@@ -6,6 +6,7 @@ import {
   ClockIcon,
   SparklesIcon,
   MagnifyingGlassIcon,
+  Squares2X2Icon,
 } from '@heroicons/react/24/outline';
 import {
   AreaChart,
@@ -22,7 +23,7 @@ import ResumeHistory from '../components/dashboard/ResumeHistory';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import { resumeService } from '../services/resume';
-import type { Resume } from '../types';
+import type { CompanyTier, ExperienceLevel, Resume } from '../types';
 
 export type DashboardMode = 'overview' | 'resumes' | 'analytics';
 
@@ -68,6 +69,8 @@ const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
   // Analyzer controls
   const [inputMode, setInputMode] = useState<'file' | 'text'>('file');
   const [targetRole, setTargetRole] = useState('Full Stack Developer');
+  const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>('fresher');
+  const [companyTier, setCompanyTier] = useState<CompanyTier>('standard');
   const [jobDescription, setJobDescription] = useState('');
   const [pastedText, setPastedText] = useState('');
 
@@ -103,6 +106,8 @@ const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
       const { resume } = await resumeService.uploadResume(file, {
         targetRole,
         jobDescription,
+        experienceLevel,
+        companyTier,
       });
       setResumes((prev) => [resume, ...prev]);
       navigate(`/results/${resume.id}`);
@@ -120,6 +125,8 @@ const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
       const { resume } = await resumeService.analyzeText(textToAnalyze, fileName, {
         targetRole,
         jobDescription,
+        experienceLevel,
+        companyTier,
       });
       setResumes((prev) => [resume, ...prev]);
       navigate(`/results/${resume.id}`);
@@ -210,11 +217,21 @@ const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
       <div>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <h1 className="text-3xl font-bold text-gray-900">{pageTitle}</h1>
-          {mode !== 'overview' && (
-            <Button size="sm" onClick={() => navigate('/dashboard')}>
-              Analyze New Resume
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate('/dashboard/builder')}
+            >
+              <Squares2X2Icon className="h-4 w-4 mr-1.5" />
+              Top 10 Resume Builder
             </Button>
-          )}
+            {mode !== 'overview' && (
+              <Button size="sm" onClick={() => navigate('/dashboard')}>
+                Analyze New Resume
+              </Button>
+            )}
+          </div>
         </div>
 
         {error && (
@@ -295,7 +312,7 @@ const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
               <div>
                 <h2 className="text-xl font-semibold text-gray-900">Analyze Resume</h2>
                 <p className="text-sm text-gray-600 mt-1">
-                  Upload a PDF/DOCX or paste resume text with an optional job description.
+                  Calibrated by experience level and target company tier (100% free).
                 </p>
               </div>
               <Button
@@ -311,8 +328,8 @@ const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
               </Button>
             </div>
 
-            {/* Target Role & Job Description */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+            {/* Role, Experience Level, Company Tier */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
               <div>
                 <label
                   htmlFor="target-role"
@@ -334,22 +351,66 @@ const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
                 </select>
               </div>
 
-              <div className="lg:col-span-2">
+              <div>
                 <label
-                  htmlFor="job-description"
+                  htmlFor="experience-level"
                   className="block text-sm font-medium text-gray-700 mb-1.5"
                 >
-                  Target Job Description (Optional — improves keyword matching)
+                  Experience Level
                 </label>
-                <textarea
-                  id="job-description"
-                  rows={2}
-                  value={jobDescription}
-                  onChange={(e) => setJobDescription(e.target.value)}
-                  placeholder="Paste key responsibilities or required skills from the job posting..."
-                  className="w-full px-3.5 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none"
-                />
+                <select
+                  id="experience-level"
+                  value={experienceLevel}
+                  onChange={(e) => setExperienceLevel(e.target.value as ExperienceLevel)}
+                  className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none"
+                >
+                  <option value="fresher">Fresher / Student (0–1 yrs)</option>
+                  <option value="mid">Mid-Level (2–5 yrs)</option>
+                  <option value="senior">Senior / Lead (5+ yrs)</option>
+                </select>
               </div>
+
+              <div>
+                <label
+                  htmlFor="company-tier"
+                  className="block text-sm font-medium text-gray-700 mb-1.5"
+                >
+                  Target Company Tier
+                </label>
+                <select
+                  id="company-tier"
+                  value={companyTier}
+                  onChange={(e) => setCompanyTier(e.target.value as CompanyTier)}
+                  className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg bg-white text-sm focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none"
+                >
+                  <option value="standard">Standard / Startup (70–75%+ Pass)</option>
+                  <option value="faang">FAANG / Big Tech (80%+ Strict XYZ)</option>
+                </select>
+              </div>
+            </div>
+
+            {companyTier === 'faang' && (
+              <div className="mb-4 p-3 bg-indigo-50 border border-indigo-200 rounded-lg text-xs text-indigo-800">
+                <strong>FAANG Calibration Active:</strong> Evaluates Google XYZ impact bullets,
+                DSA/System Design/Testing keywords, and strict 1-page density (80%+ pass bar).
+              </div>
+            )}
+
+            <div className="mb-6">
+              <label
+                htmlFor="job-description"
+                className="block text-sm font-medium text-gray-700 mb-1.5"
+              >
+                Target Job Description (Optional — recommended for highest accuracy)
+              </label>
+              <textarea
+                id="job-description"
+                rows={2}
+                value={jobDescription}
+                onChange={(e) => setJobDescription(e.target.value)}
+                placeholder="Paste key responsibilities or required skills from the job posting..."
+                className="w-full px-3.5 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none"
+              />
             </div>
 
             {/* Mode Switcher */}

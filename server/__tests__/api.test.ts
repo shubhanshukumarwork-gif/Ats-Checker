@@ -160,5 +160,15 @@ describe('ATSChecker API & Security', () => {
     expect(uploadRes.body.resume.fileName).toBe('MyResume.docx');
     expect(uploadRes.body.analysis.keywords.found).toContain('React');
     expect(uploadRes.body.analysis.keywords.missing).toContain('AWS');
+
+    const chatRes = await agent
+      .post('/api/resumes/chat')
+      .set('X-CSRF-Token', csrf)
+      .send({
+        resumeId: uploadRes.body.resume.id,
+        question: 'Where should I add missing keywords?',
+      });
+    expect(chatRes.status).toBe(200);
+    expect(chatRes.body.reply).toContain('AWS');
   });
 });

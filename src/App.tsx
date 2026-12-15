@@ -7,6 +7,7 @@ const Login = lazy(() => import('./pages/Login'));
 const Signup = lazy(() => import('./pages/Signup'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const ResumeBuilder = lazy(() => import('./pages/ResumeBuilder'));
 const ResumeResults = lazy(() => import('./pages/ResumeResults'));
 const Settings = lazy(() => import('./pages/Settings'));
 
@@ -92,6 +93,14 @@ const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute>
               <Dashboard mode="overview" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/builder"
+          element={
+            <ProtectedRoute>
+              <ResumeBuilder />
             </ProtectedRoute>
           }
         />

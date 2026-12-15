@@ -8,12 +8,16 @@ import {
   CpuChipIcon,
   ArrowDownTrayIcon,
   PrinterIcon,
+  CheckCircleIcon,
+  ExclamationCircleIcon,
+  Squares2X2Icon,
 } from '@heroicons/react/24/outline';
 import DashboardLayout from '../components/dashboard/DashboardLayout';
 import ScoreChart from '../components/results/ScoreChart';
 import ScoreCard from '../components/results/ScoreCard';
 import KeywordAnalysis from '../components/results/KeywordAnalysis';
 import Suggestions from '../components/results/Suggestions';
+import ResumeFixChat from '../components/results/ResumeFixChat';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import { resumeService } from '../services/resume';
@@ -26,7 +30,13 @@ function formatTextReport(analysis: ResumeAnalysis): string {
     `File: ${analysis.fileName || analysis.resumeId}`,
     `Analyzed: ${new Date(analysis.createdAt).toLocaleString()}`,
     analysis.targetRole ? `Target Role: ${analysis.targetRole}` : '',
+    analysis.experienceLevel ? `Experience Level: ${analysis.experienceLevel}` : '',
+    analysis.companyTier ? `Company Tier: ${analysis.companyTier}` : '',
     `Engine: ${analysis.analysisSource === 'gemini' ? 'Gemini AI' : 'ATS Parser Engine'}`,
+    '',
+    analysis.passVerdict
+      ? `PASS VERDICT: ${analysis.passVerdict.label} (Target ${analysis.passVerdict.threshold}%+)`
+      : '',
     '',
     'SCORE BREAKDOWN',
     `Overall ATS Score: ${analysis.scores.overall}%`,
@@ -129,17 +139,35 @@ const ResumeResults: React.FC = () => {
     );
   }
 
+  const verdict = analysis.passVerdict;
+  const verdictStyles =
+    verdict?.status === 'strong_pass'
+      ? 'bg-green-50 border-green-200 text-green-900'
+      : verdict?.status === 'borderline'
+      ? 'bg-yellow-50 border-yellow-200 text-yellow-900'
+      : 'bg-red-50 border-red-200 text-red-900';
+
   return (
     <DashboardLayout>
       <div>
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
-            <div className="flex flex-wrap items-center gap-3 mb-2">
+            <div className="flex flex-wrap items-center gap-2 mb-2">
               <h1 className="text-3xl font-bold text-gray-900">Resume Analysis</h1>
               <span className="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">
                 {analysis.analysisSource === 'gemini' ? 'Gemini AI' : 'ATS Engine'}
               </span>
+              {analysis.experienceLevel && (
+                <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 capitalize">
+                  {analysis.experienceLevel}
+                </span>
+              )}
+              {analysis.companyTier === 'faang' && (
+                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700">
+                  FAANG Calibrated
+                </span>
+              )}
               {analysis.targetRole && (
                 <span className="px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
                   {analysis.targetRole}
@@ -152,9 +180,17 @@ const ResumeResults: React.FC = () => {
               {analysis.wordCount ? ` • ${analysis.wordCount} words` : ''}
             </p>
           </div>
-          <div className="flex flex-wrap gap-3 no-print">
+          <div className="flex flex-wrap gap-2 no-print">
             <Button variant="outline" size="sm" onClick={() => navigate('/dashboard')}>
-              Back to Dashboard
+              Dashboard
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate('/dashboard/builder', { state: { fromAnalysis: analysis } })}
+            >
+              <Squares2X2Icon className="h-4 w-4 mr-1.5" />
+              Fix in Builder
             </Button>
             <Button variant="outline" size="sm" onClick={() => window.print()}>
               <PrinterIcon className="h-4 w-4 mr-1.5" />
@@ -166,6 +202,47 @@ const ResumeResults: React.FC = () => {
             </Button>
           </div>
         </div>
+
+        {/* Pass / Shortlist Verdict */}
+        {verdict && (
+          <Card className={`mb-8 border ${verdictStyles}`}>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider opacity-75 mb-1">
+                  ATS Pass Readiness (Target {verdict.threshold}%+)
+                </div>
+                <h2 className="text-2xl font-bold">{verdict.label}</h2>
+                <p className="text-sm mt-1 opacity-90">{verdict.summary}</p>
+              </div>
+              <Button
+                size="sm"
+                className="no-print flex-shrink-0"
+                onClick={() => navigate('/dashboard/builder', { state: { fromAnalysis: analysis } })}
+              >
+                Rebuild in Top 10 Templates
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">
+              {verdict.checklist.map((item) => (
+                <div
+                  key={item.label}
+                  className="bg-white/85 rounded-lg p-3 border border-black/5 flex items-start gap-2.5"
+                >
+                  {item.passed ? (
+                    <CheckCircleIcon className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+                  ) : (
+                    <ExclamationCircleIcon className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+                  )}
+                  <div>
+                    <div className="text-xs font-semibold text-gray-900">{item.label}</div>
+                    <div className="text-xs text-gray-600 mt-0.5">{item.detail}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
 
         {/* Summary & Detected Sections */}
         {(analysis.summary || (analysis.sectionsDetected && analysis.sectionsDetected.length > 0)) && (
@@ -224,6 +301,11 @@ const ResumeResults: React.FC = () => {
               icon={<AcademicCapIcon className="h-5 w-5" />}
             />
           </div>
+        </div>
+
+        {/* Free AI Resume Fix Assistant */}
+        <div className="mb-8">
+          <ResumeFixChat resumeId={analysis.resumeId} analysis={analysis} />
         </div>
 
         {/* Keyword Analysis */}

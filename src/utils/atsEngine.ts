@@ -1,4 +1,11 @@
-import type { ResumeAnalysis, Suggestion } from '../types';
+import type {
+  CompanyTier,
+  ExperienceLevel,
+  PassCheckItem,
+  PassVerdict,
+  ResumeAnalysis,
+  Suggestion,
+} from '../types';
 
 const DEFAULT_ROLE_KEYWORDS: Record<string, string[]> = {
   'full stack': [
@@ -25,6 +32,18 @@ const DEFAULT_ROLE_KEYWORDS: Record<string, string[]> = {
     'REST API', 'Docker', 'AWS', 'CI/CD', 'Agile', 'Testing',
   ],
 };
+
+const FAANG_BENCHMARK_KEYWORDS = [
+  'Data Structures',
+  'Algorithms',
+  'System Design',
+  'Distributed Systems',
+  'Scalability',
+  'Latency',
+  'Unit Testing',
+  'CI/CD',
+  'Cloud',
+];
 
 const ACTION_VERBS = new Set([
   'achieved', 'architected', 'automated', 'built', 'created', 'cut',
@@ -73,17 +92,20 @@ function containsKeyword(normalizedText: string, keyword: string): boolean {
 }
 
 /**
- * Extracts target keywords from an optional Job Description or infers role-relevant benchmarks.
+ * Extracts target keywords from an optional Job Description or infers role/tier-relevant benchmarks.
  */
-export function extractTargetKeywords(jobDescription?: string, targetRole?: string): string[] {
+export function extractTargetKeywords(
+  jobDescription?: string,
+  targetRole?: string,
+  companyTier: CompanyTier = 'standard'
+): string[] {
   const jd = (jobDescription || '').trim();
   if (jd.length >= 25) {
     const knownCatalog = Array.from(
-      new Set(Object.values(DEFAULT_ROLE_KEYWORDS).flat())
+      new Set([...Object.values(DEFAULT_ROLE_KEYWORDS).flat(), ...FAANG_BENCHMARK_KEYWORDS])
     );
     const matchedKnown = knownCatalog.filter((kw) => containsKeyword(jd.toLowerCase(), kw));
 
-    // Also pull capitalized/technical terms or repeated domain words from the JD
     const tokenMatches = jd.match(/\b[A-Za-z][A-Za-z0-9.+#/-]{1,24}\b/g) || [];
     const freq = new Map<string, { label: string; count: number }>();
     for (const raw of tokenMatches) {
@@ -91,11 +113,8 @@ export function extractTargetKeywords(jobDescription?: string, targetRole?: stri
       if (lower.length < 3 || STOP_WORDS.has(lower)) continue;
       if (/^\d+$/.test(lower)) continue;
       const existing = freq.get(lower);
-      if (existing) {
-        existing.count += 1;
-      } else {
-        freq.set(lower, { label: raw, count: 1 });
-      }
+      if (existing) existing.count += 1;
+      else freq.set(lower, { label: raw, count: 1 });
     }
 
     const extracted = Array.from(freq.values())
@@ -117,13 +136,24 @@ export function extractTargetKeywords(jobDescription?: string, targetRole?: stri
   }
 
   const role = (targetRole || '').toLowerCase();
-  if (role.includes('front')) return DEFAULT_ROLE_KEYWORDS.frontend;
-  if (role.includes('back')) return DEFAULT_ROLE_KEYWORDS.backend;
-  if (role.includes('data') || role.includes('ml') || role.includes('ai')) {
-    return DEFAULT_ROLE_KEYWORDS.data;
+  let base = DEFAULT_ROLE_KEYWORDS['full stack'];
+  if (role.includes('front')) base = DEFAULT_ROLE_KEYWORDS.frontend;
+  else if (role.includes('back')) base = DEFAULT_ROLE_KEYWORDS.backend;
+  else if (role.includes('data') || role.includes('ml') || role.includes('ai')) {
+    base = DEFAULT_ROLE_KEYWORDS.data;
   }
-  if (role.includes('full')) return DEFAULT_ROLE_KEYWORDS['full stack'];
-  return DEFAULT_ROLE_KEYWORDS['full stack'];
+
+  if (companyTier === 'faang') {
+    const merged = [...base];
+    for (const kw of ['Data Structures', 'Algorithms', 'System Design', 'Scalability', 'Testing']) {
+      if (!merged.some((k) => k.toLowerCase() === kw.toLowerCase())) {
+        merged.push(kw);
+      }
+    }
+    return merged;
+  }
+
+  return base;
 }
 
 function detectSections(text: string): string[] {
@@ -133,7 +163,7 @@ function detectSections(text: string): string[] {
     ['Projects', /\b(projects|portfolio)\b/i],
     ['Skills', /\b(skills|technologies|tech stack|competencies)\b/i],
     ['Education', /\b(education|academic|university|college|b\.?tech|bachelor|master)\b/i],
-    ['Certifications', /\b(certifications?|licenses?|awards?|achievements?)\b/i],
+    ['Certifications', /\b(certifications?|licenses?|awards?|achievements?|leadership)\b/i],
   ];
   return checks.filter(([, re]) => re.test(text)).map(([name]) => name);
 }
@@ -152,8 +182,140 @@ function extractBullets(text: string): string[] {
   return lines.filter((l) => l.split(/\s+/).length >= 6).slice(0, 18);
 }
 
+function hasQuantifiedMetric(bullet: string): boolean {
+  // Ignore standalone 4-digit years like 2023/2026 so dates aren't mistaken for impact metrics
+  const withoutYears = bullet.replace(/\b(19|20)\d{2}\b/g, '');
+  return /(\d+%|\$\d+|\d+\+|\b\d+(?:\.\d+)?x\b|\b\d+(?:\.\d+)?\s*(?:ms|s|sec|users|req|k|m)\b|\b\d{1,4}\b)/i.test(
+    withoutYears
+  );
+}
+
+function buildPassVerdict(params: {
+  overallScore: number;
+  keywordMatch: number;
+  formattingScore: number;
+  experienceScore: number;
+  wordCount: number;
+  experienceLevel: ExperienceLevel;
+  companyTier: CompanyTier;
+  hasContact: boolean;
+  sectionsDetected: string[];
+  quantifiedCount: number;
+  totalBullets: number;
+}): PassVerdict {
+  const {
+    overallScore,
+    keywordMatch,
+    formattingScore,
+    wordCount,
+    experienceLevel,
+    companyTier,
+    hasContact,
+    sectionsDetected,
+    quantifiedCount,
+    totalBullets,
+  } = params;
+
+  const threshold = companyTier === 'faang' ? 80 : experienceLevel === 'fresher' ? 70 : 75;
+
+  const [minWords, maxWords] =
+    experienceLevel === 'fresher'
+      ? [220, 680]
+      : experienceLevel === 'mid'
+      ? [280, 850]
+      : [360, 1150];
+
+  const requiredSections =
+    experienceLevel === 'fresher'
+      ? ['Skills', 'Education']
+      : ['Experience', 'Skills', 'Education'];
+
+  const hasCoreSections =
+    requiredSections.every((s) => sectionsDetected.includes(s)) &&
+    (sectionsDetected.includes('Experience') || sectionsDetected.includes('Projects'));
+
+  const minQuantifiedTarget =
+    companyTier === 'faang'
+      ? Math.max(2, Math.ceil(totalBullets * 0.55))
+      : experienceLevel === 'fresher'
+      ? Math.max(1, Math.ceil(totalBullets * 0.35))
+      : Math.max(2, Math.ceil(totalBullets * 0.45));
+
+  const checklist: PassCheckItem[] = [
+    {
+      label: 'Parseable Contact & Links',
+      passed: hasContact,
+      detail: hasContact
+        ? 'Email, phone, and profile links detected.'
+        : 'Missing parseable email, phone, or GitHub/LinkedIn link.',
+    },
+    {
+      label: `ATS Length (${minWords}–${maxWords} words for ${experienceLevel})`,
+      passed: wordCount >= minWords && wordCount <= maxWords,
+      detail: `${wordCount} words detected.`,
+    },
+    {
+      label: 'Core Section Headings',
+      passed: hasCoreSections,
+      detail: `Detected: ${sectionsDetected.join(', ') || 'None'}.`,
+    },
+    {
+      label: `Keyword Alignment (${companyTier === 'faang' ? '65%+' : '55%+'} target)`,
+      passed: keywordMatch >= (companyTier === 'faang' ? 65 : 55),
+      detail: `${keywordMatch}% keyword match rate.`,
+    },
+    {
+      label: companyTier === 'faang' ? 'FAANG XYZ Impact Metrics' : 'Quantified Achievements',
+      passed: quantifiedCount >= minQuantifiedTarget,
+      detail: `${quantifiedCount} of ${totalBullets} bullets show measurable impact (target ${minQuantifiedTarget}+).`,
+    },
+    {
+      label: 'ATS Structure Score',
+      passed: formattingScore >= 70,
+      detail: `Formatting score is ${formattingScore}%.`,
+    },
+  ];
+
+  const criticalFails = checklist.filter((c) => !c.passed).length;
+  const willPass = overallScore >= threshold && criticalFails <= 1;
+
+  if (willPass) {
+    return {
+      status: 'strong_pass',
+      label:
+        companyTier === 'faang'
+          ? 'Strong Pass (FAANG-Ready)'
+          : `Strong Pass (${experienceLevel === 'fresher' ? 'Fresher' : experienceLevel === 'mid' ? 'Mid-Level' : 'Senior'})`,
+      threshold,
+      willPass: true,
+      summary: `Scores ${overallScore}% against the ${threshold}% ${companyTier === 'faang' ? 'FAANG' : experienceLevel} benchmark with strong structure and impact.`,
+      checklist,
+    };
+  }
+
+  if (overallScore >= threshold - 12) {
+    return {
+      status: 'borderline',
+      label: 'Borderline — Fix High-Priority Gaps',
+      threshold,
+      willPass: false,
+      summary: `Scores ${overallScore}% (target ${threshold}%+). Addressing the ${criticalFails} failed check(s) below should push this past screening.`,
+      checklist,
+    };
+  }
+
+  return {
+    status: 'needs_revision',
+    label: 'Likely Filtered Out — Needs Revision',
+    threshold,
+    willPass: false,
+    summary: `Scores ${overallScore}% (target ${threshold}%+). Apply the AI fix suggestions or rebuild using an ATS-safe template before applying.`,
+    checklist,
+  };
+}
+
 /**
- * Computes a deterministic, text-grounded ATS analysis from extracted resume text.
+ * Computes a deterministic, experience- and tier-calibrated ATS analysis from extracted resume text.
  */
 export function runDeterministicAtsAnalysis(params: {
   resumeId: string;
@@ -161,52 +323,61 @@ export function runDeterministicAtsAnalysis(params: {
   resumeText: string;
   jobDescription?: string;
   targetRole?: string;
+  experienceLevel?: ExperienceLevel;
+  companyTier?: CompanyTier;
 }): ResumeAnalysis {
-  const { resumeId, fileName, resumeText, jobDescription, targetRole } = params;
+  const {
+    resumeId,
+    fileName,
+    resumeText,
+    jobDescription,
+    targetRole,
+    experienceLevel = 'fresher',
+    companyTier = 'standard',
+  } = params;
+
   const cleanText = resumeText.replace(/\s+/g, ' ').trim();
   const normalized = cleanText.toLowerCase();
   const words = cleanText ? cleanText.split(/\s+/) : [];
   const wordCount = words.length;
 
-  const targetKeywords = extractTargetKeywords(jobDescription, targetRole);
+  const targetKeywords = extractTargetKeywords(jobDescription, targetRole, companyTier);
   const found: string[] = [];
   const missing: string[] = [];
 
   for (const kw of targetKeywords) {
-    if (containsKeyword(normalized, kw)) {
-      found.push(kw);
-    } else {
-      missing.push(kw);
-    }
+    if (containsKeyword(normalized, kw)) found.push(kw);
+    else missing.push(kw);
   }
 
   const matchPercentage =
-    targetKeywords.length > 0
-      ? clamp((found.length / targetKeywords.length) * 100)
-      : 0;
+    targetKeywords.length > 0 ? clamp((found.length / targetKeywords.length) * 100) : 0;
 
-  // Sections & formatting analysis
   const sectionsDetected = detectSections(resumeText);
   const hasEmail = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(resumeText);
   const hasPhone = /(\+?\d[\d\s\-()]{7,}\d)/.test(resumeText);
   const hasLinks = /(github\.com|linkedin\.com|https?:\/\/)/i.test(resumeText);
   const hasConsistentDates = /\b(20\d{2}|19\d{2}|present|expected)\b/i.test(resumeText);
 
-  let formattingScore = 40;
-  if (wordCount >= 220 && wordCount <= 950) formattingScore += 22;
-  else if (wordCount >= 120 && wordCount <= 1300) formattingScore += 12;
+  const [optMinWords, optMaxWords] =
+    experienceLevel === 'fresher'
+      ? [220, 680]
+      : experienceLevel === 'mid'
+      ? [280, 850]
+      : [360, 1150];
+
+  let formattingScore = companyTier === 'faang' ? 34 : 40;
+  if (wordCount >= optMinWords && wordCount <= optMaxWords) formattingScore += 24;
+  else if (wordCount >= 140 && wordCount <= optMaxWords + 250) formattingScore += 12;
   if (hasEmail) formattingScore += 10;
   if (hasPhone) formattingScore += 8;
-  if (hasLinks) formattingScore += 6;
+  if (hasLinks) formattingScore += 8;
   if (hasConsistentDates) formattingScore += 6;
   formattingScore += Math.min(12, sectionsDetected.length * 2.5);
   formattingScore = clamp(formattingScore);
 
-  // Bullet & experience analysis
   const bullets = extractBullets(resumeText);
-  const quantifiedBullets = bullets.filter((b) =>
-    /(\d+%|\$\d+|\d+\+|\b\d{2,}\b|\b\d+x\b|\bunder \d+s\b)/i.test(b)
-  );
+  const quantifiedBullets = bullets.filter(hasQuantifiedMetric);
   const strongVerbBullets = bullets.filter((b) => {
     const firstWord = b.split(/\s+/)[0]?.toLowerCase().replace(/[^a-z]/g, '') || '';
     return ACTION_VERBS.has(firstWord);
@@ -216,33 +387,42 @@ export function runDeterministicAtsAnalysis(params: {
     .filter((b) => {
       const lower = b.toLowerCase();
       const hasWeakPhrase = WEAK_PHRASES.some((phrase) => lower.includes(phrase));
-      const hasNumber = /\d/.test(b);
+      const hasMetric = hasQuantifiedMetric(b);
       const firstWord = lower.split(/\s+/)[0]?.replace(/[^a-z]/g, '') || '';
       const hasActionVerb = ACTION_VERBS.has(firstWord);
-      return hasWeakPhrase || (!hasNumber && !hasActionVerb);
+      return hasWeakPhrase || (companyTier === 'faang' ? !hasMetric || !hasActionVerb : !hasMetric && !hasActionVerb);
     })
-    .slice(0, 5);
+    .slice(0, 6);
 
   const bulletCount = Math.max(bullets.length, 1);
   const metricRatio = quantifiedBullets.length / bulletCount;
   const verbRatio = strongVerbBullets.length / bulletCount;
-  const hasExperienceSection = sectionsDetected.includes('Experience') || sectionsDetected.includes('Projects');
-  const experienceScore = clamp(
-    (hasExperienceSection ? 42 : 20) +
-      metricRatio * 34 +
-      verbRatio * 24
-  );
 
-  // Skills & education scores
+  const hasExperienceSection = sectionsDetected.includes('Experience');
+  const hasProjectsSection = sectionsDetected.includes('Projects');
+  const expBase =
+    experienceLevel === 'fresher'
+      ? hasExperienceSection || hasProjectsSection
+        ? 44
+        : 18
+      : hasExperienceSection
+      ? 42
+      : hasProjectsSection
+      ? 26
+      : 15;
+
+  const metricWeight = companyTier === 'faang' ? 38 : 34;
+  const verbWeight = companyTier === 'faang' ? 22 : 24;
+  const experienceScore = clamp(expBase + metricRatio * metricWeight + verbRatio * verbWeight);
+
   const hasSkillsSection = sectionsDetected.includes('Skills');
-  const skillsScore = clamp(
-    (hasSkillsSection ? 32 : 14) + matchPercentage * 0.68
-  );
+  const skillsScore = clamp((hasSkillsSection ? 32 : 14) + matchPercentage * 0.68);
 
   const hasEducationSection = sectionsDetected.includes('Education');
-  const hasDegreeKeywords = /\b(b\.?tech|b\.?e\.?|b\.?s\.?|m\.?s\.?|bachelor|master|computer science|engineering|university|institute|gpa|cgpa)\b/i.test(
-    resumeText
-  );
+  const hasDegreeKeywords =
+    /\b(b\.?tech|b\.?e\.?|b\.?s\.?|m\.?s\.?|bachelor|master|computer science|engineering|university|institute|gpa|cgpa)\b/i.test(
+      resumeText
+    );
   const educationScore = clamp(
     (hasEducationSection ? 55 : 25) +
       (hasDegreeKeywords ? 35 : 0) +
@@ -250,15 +430,23 @@ export function runDeterministicAtsAnalysis(params: {
   );
 
   const keywordMatchScore = clamp(matchPercentage);
+
+  // Calibrate overall category weights per experience level
+  const weights =
+    experienceLevel === 'fresher'
+      ? { kw: 0.30, fmt: 0.22, skills: 0.20, exp: 0.16, edu: 0.12 }
+      : experienceLevel === 'mid'
+      ? { kw: 0.34, fmt: 0.20, skills: 0.18, exp: 0.22, edu: 0.06 }
+      : { kw: 0.32, fmt: 0.18, skills: 0.16, exp: 0.29, edu: 0.05 };
+
   const overallScore = clamp(
-    keywordMatchScore * 0.34 +
-      formattingScore * 0.22 +
-      skillsScore * 0.18 +
-      experienceScore * 0.18 +
-      educationScore * 0.08
+    keywordMatchScore * weights.kw +
+      formattingScore * weights.fmt +
+      skillsScore * weights.skills +
+      experienceScore * weights.exp +
+      educationScore * weights.edu
   );
 
-  // Actionable suggestions grounded in actual gaps
   const suggestions: Suggestion[] = [];
   let sid = 1;
 
@@ -268,20 +456,29 @@ export function runDeterministicAtsAnalysis(params: {
       type: 'missing_keyword',
       category: 'Keywords & Skills',
       title: `Add ${Math.min(5, missing.length)} Missing Target Keywords`,
-      description: `Your resume is missing relevant terms${targetRole ? ` for ${targetRole}` : ''}: ${missing
+      description: `Missing relevant terms${targetRole ? ` for ${targetRole}` : ''}: ${missing
         .slice(0, 6)
-        .join(', ')}. Incorporate the ones you genuinely have experience with into your Skills and Experience bullets.`,
+        .join(', ')}. Place authentic ones in your Skills section and inside project/work bullets.`,
       priority: matchPercentage < 65 ? 'high' : 'medium',
     });
   }
 
-  if (quantifiedBullets.length < Math.ceil(bullets.length * 0.45)) {
+  if (companyTier === 'faang' && quantifiedBullets.length < Math.ceil(bullets.length * 0.55)) {
+    suggestions.push({
+      id: String(sid++),
+      type: 'weak_bullet',
+      category: 'FAANG XYZ Impact',
+      title: 'Apply Google XYZ Formula to Bullets',
+      description: `FAANG screeners expect measurable scale in most bullets ("Accomplished [X] as measured by [Y], by doing [Z]"). Only ${quantifiedBullets.length} of ${bullets.length} bullets show clear numbers.`,
+      priority: 'high',
+    });
+  } else if (quantifiedBullets.length < Math.ceil(bullets.length * 0.4)) {
     suggestions.push({
       id: String(sid++),
       type: 'weak_bullet',
       category: 'Experience Impact',
       title: 'Quantify More Bullet Achievements',
-      description: `Only ${quantifiedBullets.length} of ${bullets.length || 0} detected bullets include measurable metrics. Add numbers such as latency reductions, user counts, revenue, or test coverage percentages.`,
+      description: `Only ${quantifiedBullets.length} of ${bullets.length || 0} bullets include measurable metrics. Add numbers like latency reduction, user count, throughput, or test coverage.`,
       priority: 'high',
     });
   }
@@ -293,7 +490,7 @@ export function runDeterministicAtsAnalysis(params: {
       category: 'Action Verbs',
       title: 'Replace Passive Framing with Strong Action Verbs',
       description:
-        'Start every bullet with concrete verbs like Architected, Optimized, Shipped, or Automated rather than passive phrases such as "Responsible for" or "Worked on".',
+        'Start bullets with concrete verbs (Architected, Engineered, Optimized, Automated) rather than "Responsible for" or "Worked on".',
       priority: 'high',
     });
   }
@@ -309,60 +506,66 @@ export function runDeterministicAtsAnalysis(params: {
       type: 'improvement',
       category: 'Contact Header',
       title: 'Complete ATS-Readable Contact Information',
-      description: `Could not clearly parse: ${missingContact.join(', ')}. Place plain-text links and contact details in the main document body (not inside images or PDF headers).`,
+      description: `Could not parse: ${missingContact.join(', ')}. Keep contact text as plain text at the top rather than inside icons or images.`,
       priority: 'medium',
     });
   }
 
-  if (wordCount < 220 || wordCount > 950) {
+  if (wordCount < optMinWords || wordCount > optMaxWords) {
     suggestions.push({
       id: String(sid++),
       type: 'improvement',
-      category: 'Formatting & Length',
-      title: wordCount < 220 ? 'Expand Thin Resume Content' : 'Tighten Resume Length for 1-Page ATS Scan',
+      category: 'Length Calibration',
+      title:
+        wordCount < optMinWords
+          ? `Expand Content for ${experienceLevel === 'fresher' ? 'Fresher' : experienceLevel} Role`
+          : 'Tighten Resume Length for ATS Scan',
       description:
-        wordCount < 220
-          ? `Detected only ${wordCount} words. Most competitive technical resumes contain 350–700 concise words across Summary, Experience, Projects, Skills, and Education.`
-          : `Detected ${wordCount} words. Consider trimming older or repetitive bullets to keep your resume crisp and scannable.`,
+        wordCount < optMinWords
+          ? `Detected ${wordCount} words. Target ${optMinWords}–${optMaxWords} concise words for a ${experienceLevel} profile.`
+          : `Detected ${wordCount} words. Trim repetitive bullets to stay within ${optMinWords}–${optMaxWords} words.`,
       priority: 'medium',
     });
   }
 
-  const missingSections = ['Summary', 'Experience', 'Skills', 'Education'].filter(
-    (s) => !sectionsDetected.includes(s)
-  );
-  if (missingSections.length > 0) {
+  if (experienceLevel === 'fresher' && !hasProjectsSection) {
     suggestions.push({
       id: String(sid++),
       type: 'improvement',
-      category: 'Section Structure',
-      title: 'Use Standard ATS Section Headings',
-      description: `Standard ATS headings not clearly detected: ${missingSections.join(', ')}. Using conventional headings ensures automated parsers map your history accurately.`,
-      priority: 'low',
+      category: 'Fresher Profile',
+      title: 'Add a Dedicated Technical Projects Section',
+      description:
+        'For fresher/new-grad roles, a strong Projects section with deployed links and metrics carries major screening weight alongside Education.',
+      priority: 'high',
     });
   }
 
-  if (suggestions.length === 0) {
-    suggestions.push({
-      id: String(sid++),
-      type: 'improvement',
-      category: 'Polish',
-      title: 'Strong ATS Baseline — Tailor Per Application',
-      description:
-        'Your resume already has clear sections, metrics, and strong keyword density. Paste a specific Job Description before uploading to fine-tune keyword alignment.',
-      priority: 'low',
-    });
-  }
+  const passVerdict = buildPassVerdict({
+    overallScore,
+    keywordMatch: keywordMatchScore,
+    formattingScore,
+    experienceScore,
+    wordCount,
+    experienceLevel,
+    companyTier,
+    hasContact: hasEmail && hasPhone,
+    sectionsDetected,
+    quantifiedCount: quantifiedBullets.length,
+    totalBullets: bullets.length,
+  });
 
   return {
     id: `analysis-${resumeId}`,
     resumeId,
     fileName,
     targetRole: targetRole?.trim() || undefined,
+    experienceLevel,
+    companyTier,
     analysisSource: 'heuristic',
-    summary: `Parsed ${wordCount} words across ${sectionsDetected.length} detected sections (${sectionsDetected.join(', ') || 'none'}). Matched ${found.length} of ${targetKeywords.length} target keywords.`,
+    summary: `Evaluated for ${experienceLevel} (${companyTier === 'faang' ? 'FAANG / Big Tech' : 'Standard'}) • ${wordCount} words across ${sectionsDetected.length} sections • Matched ${found.length}/${targetKeywords.length} keywords.`,
     wordCount,
     sectionsDetected,
+    extractedTextSnippet: resumeText.slice(0, 2500),
     scores: {
       overall: overallScore,
       keywordMatch: keywordMatchScore,
@@ -378,6 +581,89 @@ export function runDeterministicAtsAnalysis(params: {
     },
     suggestions,
     weakBulletPoints,
+    passVerdict,
     createdAt: new Date().toISOString(),
   };
+}
+
+/**
+ * Free, instant Resume Fix Coach response generator (works both offline and as fallback).
+ */
+export function generateResumeFixReply(params: {
+  question: string;
+  analysis?: ResumeAnalysis | null;
+}): string {
+  const { question, analysis } = params;
+  const q = question.toLowerCase();
+
+  if (!analysis) {
+    return [
+      'Upload or paste a resume first, or open any template in the Resume Builder!',
+      'Once analyzed, I can rewrite your weak bullets using the Google XYZ formula, place missing keywords naturally, and check FAANG / Fresher pass readiness.',
+    ].join('\n\n');
+  }
+
+  const weak = analysis.weakBulletPoints;
+  const missing = analysis.keywords.missing;
+  const verdict = analysis.passVerdict;
+
+  if (q.includes('bullet') || q.includes('rewrite') || q.includes('xyz') || q.includes('weak')) {
+    if (weak.length === 0) {
+      return 'Good news: no glaring passive bullets were flagged! To push even higher (especially for FAANG), verify every top bullet follows: "Accomplished [X] as measured by [Y% or latency/users], by doing [Z tech stack]".';
+    }
+    const examples = weak.slice(0, 3).map((b, i) => {
+      const cleaned = b.replace(/^(responsible for|worked on|helped with|assisted in)\s+/i, '');
+      return `${i + 1}. Original: "${b}"\n   Fix (XYZ): "Engineered ${cleaned.charAt(0).toLowerCase() + cleaned.slice(1).replace(/\.$/, '')}, reducing latency by [X%] / serving [N+] users using [${analysis.keywords.found.slice(0, 2).join(', ') || 'TypeScript, Node.js'}]."`;
+    });
+    return `Here are concrete rewrites for your flagged bullets:\n\n${examples.join('\n\n')}\n\nReplace the bracketed placeholders with your real metrics, then update them in the Resume Builder.`;
+  }
+
+  if (q.includes('keyword') || q.includes('missing') || q.includes('skill')) {
+    if (missing.length === 0) {
+      return `You matched 100% of the target keywords (${analysis.keywords.found.join(', ')})! Focus next on quantifying your experience bullets and verifying clean 1-page layout.`;
+    }
+    const topMissing = missing.slice(0, 6);
+    return `Top missing keywords to add (only if you genuinely have them):\n• ${topMissing.join('\n• ')}\n\nWhere to place them:\n1. Group them inside Technical Skills (e.g., "Cloud & DevOps: ${topMissing.slice(0, 3).join(', ')}").\n2. Mention 1–2 of them directly in an Experience or Project bullet showing *how* you used them.`;
+  }
+
+  if (q.includes('pass') || q.includes('faang') || q.includes('fresher') || q.includes('score') || q.includes('80')) {
+    const failed = verdict?.checklist.filter((c) => !c.passed) || [];
+    const topFixes = analysis.suggestions
+      .slice(0, 3)
+      .map((s, i) => `${i + 1}. [${s.priority.toUpperCase()}] ${s.title}: ${s.description}`);
+
+    return [
+      `Current Score: ${analysis.scores.overall}% (${verdict?.label || 'Assessed'}).`,
+      failed.length > 0
+        ? `Failed Checks:\n${failed.map((f) => `• ${f.label}: ${f.detail}`).join('\n')}`
+        : 'All core checklist items passed!',
+      topFixes.length > 0 ? `Fastest Fixes:\n${topFixes.join('\n')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  }
+
+  if (q.includes('summary') || q.includes('bio')) {
+    const role = analysis.targetRole || 'Software Engineer';
+    const levelLabel =
+      analysis.experienceLevel === 'senior'
+        ? 'Senior'
+        : analysis.experienceLevel === 'mid'
+        ? 'Mid-Level'
+        : 'Computer Science Undergraduate / Entry-Level';
+    const skills = analysis.keywords.found.slice(0, 5).join(', ') || 'React, TypeScript, Node.js, SQL';
+    return `Here is an ATS-friendly Summary tailored for ${role}:\n\n"${levelLabel} ${role} specializing in ${skills}. Proven track record building scalable, tested applications with measurable performance and reliability gains. Seeking to deliver high-impact engineering outcomes."`;
+  }
+
+  // General tailored coaching response
+  const priorityOne = analysis.suggestions[0];
+  return [
+    `Your resume scored ${analysis.scores.overall}% (Keywords ${analysis.scores.keywordMatch}%, Formatting ${analysis.scores.formatting}%, Experience ${analysis.scores.experience}%).`,
+    priorityOne
+      ? `Top priority right now — ${priorityOne.title}: ${priorityOne.description}`
+      : 'Your baseline looks solid!',
+    missing.length > 0
+      ? `Quick win: weave in ${missing.slice(0, 4).join(', ')} where truthful, or ask me to "rewrite my weak bullets" or "write a stronger summary".`
+      : 'Ask me to "rewrite my weak bullets", "check FAANG readiness", or "write a summary".',
+  ].join('\n\n');
 }

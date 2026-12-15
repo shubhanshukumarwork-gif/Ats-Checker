@@ -10,9 +10,22 @@ import {
   parseResumeBuffer,
   sanitizeDisplayFileName,
 } from '../utils/fileParser.ts';
-import { analyzeResumeContent } from '../services/atsAnalyzer.ts';
+import {
+  analyzeResumeContent,
+  generateResumeChatAnswer,
+} from '../services/atsAnalyzer.ts';
+import type { CompanyTier, ExperienceLevel } from '../../src/types/index.ts';
 
 const ALLOWED_EXTENSIONS = new Set(['.pdf', '.docx']);
+
+function normalizeExperienceLevel(value: unknown): ExperienceLevel {
+  if (value === 'mid' || value === 'senior') return value;
+  return 'fresher';
+}
+
+function normalizeCompanyTier(value: unknown): CompanyTier {
+  return value === 'faang' ? 'faang' : 'standard';
+}
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -55,7 +68,6 @@ function handleSingleUpload(req: Request, res: Response, next: NextFunction): vo
 export function createResumesRouter(): Router {
   const router = Router();
 
-  // Require authentication on every resume endpoint
   router.use(requireAuth);
 
   router.get('/', (req: Request, res: Response) => {
@@ -79,6 +91,8 @@ export function createResumesRouter(): Router {
         typeof req.body?.targetRole === 'string'
           ? req.body.targetRole.trim().slice(0, 100)
           : undefined;
+      const experienceLevel = normalizeExperienceLevel(req.body?.experienceLevel);
+      const companyTier = normalizeCompanyTier(req.body?.companyTier);
 
       // TODO(security): Integrate external malware scanning / CDR sanitization for untrusted PDF/DOCX uploads in multi-tenant production.
       const parsed = await parseResumeBuffer(req.file.buffer, req.file.originalname);
@@ -90,6 +104,8 @@ export function createResumesRouter(): Router {
         resumeText: parsed.text,
         jobDescription,
         targetRole,
+        experienceLevel,
+        companyTier,
       });
 
       const resumeRecord = {
@@ -100,6 +116,8 @@ export function createResumesRouter(): Router {
         atsScore: analysis.scores.overall,
         status: 'completed' as const,
         targetRole: analysis.targetRole,
+        experienceLevel,
+        companyTier,
         analysisSource: analysis.analysisSource,
       };
 
@@ -122,11 +140,20 @@ export function createResumesRouter(): Router {
 
   router.post('/analyze-text', async (req: Request, res: Response) => {
     try {
-      const { resumeText, fileName, jobDescription, targetRole } = req.body as {
+      const {
+        resumeText,
+        fileName,
+        jobDescription,
+        targetRole,
+        experienceLevel: rawLevel,
+        companyTier: rawTier,
+      } = req.body as {
         resumeText?: string;
         fileName?: string;
         jobDescription?: string;
         targetRole?: string;
+        experienceLevel?: ExperienceLevel;
+        companyTier?: CompanyTier;
       };
 
       const cleanText = typeof resumeText === 'string' ? resumeText.trim() : '';
@@ -140,6 +167,9 @@ export function createResumesRouter(): Router {
       }
 
       const safeFileName = sanitizeDisplayFileName(fileName || 'Pasted_Resume.txt');
+      const experienceLevel = normalizeExperienceLevel(rawLevel);
+      const companyTier = normalizeCompanyTier(rawTier);
+
       const resumeId = crypto.randomUUID();
       const analysis = await analyzeResumeContent({
         resumeId,
@@ -147,6 +177,8 @@ export function createResumesRouter(): Router {
         resumeText: cleanText,
         jobDescription: typeof jobDescription === 'string' ? jobDescription.slice(0, 8000) : undefined,
         targetRole: typeof targetRole === 'string' ? targetRole.trim().slice(0, 100) : undefined,
+        experienceLevel,
+        companyTier,
       });
 
       const resumeRecord = {
@@ -157,6 +189,8 @@ export function createResumesRouter(): Router {
         atsScore: analysis.scores.overall,
         status: 'completed' as const,
         targetRole: analysis.targetRole,
+        experienceLevel,
+        companyTier,
         analysisSource: analysis.analysisSource,
       };
 
@@ -170,6 +204,42 @@ export function createResumesRouter(): Router {
     } catch (err) {
       console.error('[resumes/analyze-text] error:', (err as Error).message);
       res.status(500).json({ error: 'Failed to analyze resume text.' });
+    }
+  });
+
+  router.post('/chat', async (req: Request, res: Response) => {
+    try {
+      const { resumeId, question } = req.body as {
+        resumeId?: string;
+        question?: string;
+      };
+      const cleanQuestion = typeof question === 'string' ? question.trim() : '';
+      if (!cleanQuestion) {
+        res.status(400).json({ error: 'Please enter a question for the resume assistant.' });
+        return;
+      }
+      if (cleanQuestion.length > 1000) {
+        res.status(400).json({ error: 'Question must be under 1000 characters.' });
+        return;
+      }
+
+      let analysis = null;
+      if (typeof resumeId === 'string' && resumeId.trim()) {
+        analysis = db.getAnalysisForUser(resumeId.trim(), req.user!.id) || null;
+        if (!analysis) {
+          res.status(404).json({ error: 'Resume analysis not found.' });
+          return;
+        }
+      }
+
+      const result = await generateResumeChatAnswer({
+        question: cleanQuestion,
+        analysis,
+      });
+      res.json(result);
+    } catch (err) {
+      console.error('[resumes/chat] error:', (err as Error).message);
+      res.status(500).json({ error: 'Unable to generate assistant reply.' });
     }
   });
 

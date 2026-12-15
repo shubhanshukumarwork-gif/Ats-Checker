@@ -2,9 +2,9 @@ import React from 'react';
 import {
   DocumentMagnifyingGlassIcon,
   ChartBarIcon,
-  LightBulbIcon,
+  ChatBubbleLeftRightIcon,
   SparklesIcon,
-  ShieldCheckIcon,
+  Squares2X2Icon,
   BoltIcon,
 } from '@heroicons/react/24/outline';
 import Card from '../common/Card';
@@ -12,39 +12,39 @@ import Card from '../common/Card';
 const features = [
   {
     icon: DocumentMagnifyingGlassIcon,
-    title: 'ATS Compatibility Check',
+    title: 'Fresher to FAANG Calibration',
     description:
-      'Ensure your resume passes through Applicant Tracking Systems with real PDF and DOCX parsing.',
+      'Choose Fresher, Mid-Level, or Senior plus Standard or FAANG tier to get an accurate pass-readiness verdict.',
   },
   {
-    icon: ChartBarIcon,
-    title: 'Comprehensive Scoring',
+    icon: Squares2X2Icon,
+    title: 'Top 10 Global Resume Templates',
     description:
-      'Get detailed scores across keywords, formatting, skills, experience, and education sections.',
+      "Rebuild from scratch with Jake's Overleaf, Harvard OCS, FAANGPath, Stanford, Deedy, and 5 more ATS-safe layouts.",
   },
   {
-    icon: LightBulbIcon,
-    title: 'Smart Suggestions',
+    icon: ChatBubbleLeftRightIcon,
+    title: 'Free AI Fix Chat Assistant',
     description:
-      'Receive prioritized recommendations and weak-bullet detection grounded in your actual resume.',
+      'Instantly rewrite weak bullets using Google XYZ impact framing and fix missing keywords—100% free.',
   },
   {
     icon: SparklesIcon,
     title: 'Job Description Matching',
     description:
-      'Paste a target job description to pinpoint exact missing keywords and skill gaps.',
+      'Paste any job description to pinpoint exact matched vs. missing keywords and skills.',
   },
   {
-    icon: ShieldCheckIcon,
-    title: 'Format & Section Analysis',
+    icon: ChartBarIcon,
+    title: '5-Pillar Score & Trends',
     description:
-      'Verify contact details, standard section headings, and scannable resume length.',
+      'Track keyword match, formatting, skills, experience, and education across every revision.',
   },
   {
     icon: BoltIcon,
-    title: 'Instant Exportable Reports',
+    title: 'Instant PDF & Report Export',
     description:
-      'Get your ATS breakdown in seconds and download or print your optimization report.',
+      'Export clean ATS-ready PDFs from the builder or download itemized optimization reports in seconds.',
   },
 ];
 
@@ -55,7 +55,7 @@ const Features: React.FC = () => {
         <div className="text-center mb-16">
           <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">Powerful Features</h2>
           <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-            Everything you need to optimize your resume and beat the ATS
+            Everything you need to check, fix, and rebuild your resume—completely free
           </p>
         </div>
 

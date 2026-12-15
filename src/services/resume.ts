@@ -1,10 +1,17 @@
 import { api, extractApiError, isBackendUnavailableError } from './api';
 import { localFallbackService } from './localFallback';
-import type { Resume, ResumeAnalysis } from '../types';
+import type {
+  CompanyTier,
+  ExperienceLevel,
+  Resume,
+  ResumeAnalysis,
+} from '../types';
 
 export interface UploadAnalysisOptions {
   jobDescription?: string;
   targetRole?: string;
+  experienceLevel?: ExperienceLevel;
+  companyTier?: CompanyTier;
 }
 
 export const resumeService = {
@@ -16,6 +23,8 @@ export const resumeService = {
     formData.append('resume', file);
     if (options?.jobDescription) formData.append('jobDescription', options.jobDescription);
     if (options?.targetRole) formData.append('targetRole', options.targetRole);
+    if (options?.experienceLevel) formData.append('experienceLevel', options.experienceLevel);
+    if (options?.companyTier) formData.append('companyTier', options.companyTier);
 
     try {
       const response = await api.post<{ resume: Resume; analysis: ResumeAnalysis }>(
@@ -44,6 +53,8 @@ export const resumeService = {
           fileName,
           jobDescription: options?.jobDescription,
           targetRole: options?.targetRole,
+          experienceLevel: options?.experienceLevel,
+          companyTier: options?.companyTier,
         }
       );
       return response.data;
@@ -88,6 +99,28 @@ export const resumeService = {
         return;
       }
       throw new Error(extractApiError(err, 'Failed to delete resume.'));
+    }
+  },
+
+  chatWithAssistant: async (params: {
+    resumeId?: string;
+    question: string;
+    analysis?: ResumeAnalysis | null;
+  }): Promise<{ reply: string; source: 'gemini' | 'assistant' }> => {
+    try {
+      const response = await api.post<{ reply: string; source: 'gemini' | 'assistant' }>(
+        '/resumes/chat',
+        {
+          resumeId: params.resumeId,
+          question: params.question,
+        }
+      );
+      return response.data;
+    } catch (err) {
+      if (isBackendUnavailableError(err)) {
+        return localFallbackService.chat(params.question, params.analysis);
+      }
+      throw new Error(extractApiError(err, 'Unable to reach resume assistant.'));
     }
   },
 };

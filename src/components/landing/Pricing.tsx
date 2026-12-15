@@ -4,56 +4,55 @@ import { useNavigate } from 'react-router-dom';
 import Card from '../common/Card';
 import Button from '../common/Button';
 
-const plans = [
+const freePillars = [
   {
-    name: 'Free',
+    name: 'ATS Analyzer',
+    badge: 'Always Free',
     price: '$0',
-    period: '/month',
-    description: 'Perfect for trying out our service',
+    period: 'forever',
+    description: 'Calibrated for Fresher, Mid-Level, Senior & FAANG screening',
     features: [
-      'PDF & DOCX parsing',
-      'ATS score breakdown',
-      'Keyword gap analysis',
-      'Downloadable text report',
+      'Real PDF & DOCX parsing',
+      'Fresher / Mid / Senior scoring calibration',
+      'FAANG Google-XYZ readiness checklist',
+      'Job description keyword gap matching',
     ],
-    notIncluded: ['Unlimited history', 'Priority AI queue', 'Team analytics'],
-    cta: 'Get Started',
+    cta: 'Check Resume Free',
+    route: '/signup',
     popular: false,
   },
   {
-    name: 'Pro',
-    price: '$29',
-    period: '/month',
-    description: 'Best for active job seekers',
+    name: 'Top 10 Templates + AI Fix Coach',
+    badge: '100% Free Access',
+    price: '$0',
+    period: 'no paywall',
+    description: 'Everything unlocked for every student & job seeker',
     features: [
-      'Unlimited resume analyses',
-      'Detailed ATS scoring',
-      'AI-powered suggestions',
-      'Job description matching',
-      'Format analysis',
-      'Resume history & trends',
-      'Export & print reports',
+      '10 global ATS-tested templates (Jake, Harvard, FAANGPath, Deedy & more)',
+      'Free AI Resume Fix Assistant chat box',
+      'Instant weak-bullet XYZ rewrites',
+      'Live ATS score preview while editing',
+      'Unlimited exports & clean PDF printing',
+      'Full score history & analytics',
     ],
-    notIncluded: [],
-    cta: 'Start Free Trial',
+    cta: 'Open Builder & Coach',
+    route: '/signup',
     popular: true,
   },
   {
-    name: 'Enterprise',
-    price: '$99',
-    period: '/month',
-    description: 'For teams and recruiters',
+    name: 'Self-Host / Gemini AI Mode',
+    badge: 'Open Stack',
+    price: '$0',
+    period: 'BYO key',
+    description: 'Optional Gemini API boost with your own API key',
     features: [
-      'Everything in Pro',
-      'Team collaboration',
-      'Custom ATS templates',
-      'API access',
-      'Dedicated support',
-      'Custom integrations',
-      'Advanced analytics',
+      'Express + Node.js API included',
+      'Gemini 4 Hydrogen semantic analysis',
+      'Cookie auth, CSRF & rate limiting',
+      'Deployable to Vercel in 1 click',
     ],
-    notIncluded: [],
-    cta: 'Contact Sales',
+    cta: 'Get Started Free',
+    route: '/signup',
     popular: false,
   },
 ];
@@ -66,20 +65,21 @@ const Pricing: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-16">
           <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
-            Simple, Transparent Pricing
+            100% Free for Job Seekers
           </h2>
           <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-            Choose the plan that works best for you
+            Every template, ATS check, FAANG calibration, and AI fix chat is completely free—no
+            credit card or subscriptions required.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {plans.map((plan) => (
+          {freePillars.map((plan) => (
             <div key={plan.name} className="relative">
               {plan.popular && (
                 <div className="absolute -top-4 left-1/2 transform -translate-x-1/2 z-10">
                   <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 py-1 rounded-full text-sm font-semibold shadow-sm">
-                    Most Popular
+                    {plan.badge}
                   </span>
                 </div>
               )}
@@ -93,7 +93,7 @@ const Pricing: React.FC = () => {
                   <p className="text-gray-600 mb-4">{plan.description}</p>
                   <div className="flex items-baseline justify-center">
                     <span className="text-5xl font-bold text-gray-900">{plan.price}</span>
-                    <span className="text-gray-600 ml-1">{plan.period}</span>
+                    <span className="text-gray-600 ml-2">{plan.period}</span>
                   </div>
                 </div>
 
@@ -104,18 +104,12 @@ const Pricing: React.FC = () => {
                       <span className="text-gray-700">{feature}</span>
                     </li>
                   ))}
-                  {plan.notIncluded.map((feature) => (
-                    <li key={feature} className="flex items-start opacity-40">
-                      <CheckIcon className="h-5 w-5 text-gray-400 mr-3 mt-0.5 flex-shrink-0" />
-                      <span className="text-gray-500 line-through">{feature}</span>
-                    </li>
-                  ))}
                 </ul>
 
                 <Button
                   variant={plan.popular ? 'primary' : 'outline'}
                   fullWidth
-                  onClick={() => navigate('/signup')}
+                  onClick={() => navigate(plan.route)}
                 >
                   {plan.cta}
                 </Button>
