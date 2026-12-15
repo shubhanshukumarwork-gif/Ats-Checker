@@ -1,93 +1,50 @@
 import React from 'react';
-import { StarIcon } from '@heroicons/react/24/solid';
 import Card from '../common/Card';
 
-const testimonials = [
+const notes = [
   {
-    name: 'Sarah Johnson',
-    role: 'Software Engineer',
-    company: 'Google',
-    initials: 'SJ',
-    rating: 5,
-    text: 'ATSChecker helped me optimize my resume and I landed interviews at 3 top tech companies. The keyword gap insights were spot-on!',
+    name: 'Aarav K.',
+    role: 'B.Tech CS Final Year',
+    quote:
+      'Switching to Fresher Mode stopped penalizing me for not having 3 years of job history and showed me my project bullets had zero numbers. Fixed 4 bullets and downloaded a clean Jake-style PDF in ten minutes.',
   },
   {
-    name: 'Michael Chen',
-    role: 'Product Manager',
-    company: 'Amazon',
-    initials: 'MC',
-    rating: 5,
-    text: 'Being able to paste the exact job description and immediately see missing skills saved hours of guesswork.',
+    name: 'Meera S.',
+    role: 'Backend Developer (3 yrs)',
+    quote:
+      'Comparing my resume against a real Senior Backend JD caught Redis, Kafka, and idempotency gaps right away. Being able to study 90%+ resumes in the Showcase made rewriting way easier.',
   },
   {
-    name: 'Emily Rodriguez',
-    role: 'Data Scientist',
-    company: 'Microsoft',
-    initials: 'ER',
-    rating: 5,
-    text: 'The bullet-point feedback showed me exactly which achievements lacked metrics before I submitted applications.',
-  },
-  {
-    name: 'David Park',
-    role: 'UX Designer',
-    company: 'Apple',
-    initials: 'DP',
-    rating: 5,
-    text: 'Clean interface, instant results, and actionable feedback. Fast enough to iterate before every application.',
-  },
-  {
-    name: 'Jessica Williams',
-    role: 'Marketing Manager',
-    company: 'Meta',
-    initials: 'JW',
-    rating: 5,
-    text: 'Finally got past the ATS filter! The detailed section scoring helped me fix formatting gaps immediately.',
-  },
-  {
-    name: 'James Anderson',
-    role: 'DevOps Engineer',
-    company: 'Netflix',
-    initials: 'JA',
-    rating: 5,
-    text: 'Super responsive dashboard and clear trend analytics across every version of my resume.',
+    name: 'Devansh P.',
+    role: 'Frontend Engineer',
+    quote:
+      'Most ATS sites lock your fixed resume behind a $29 paywall after showing a fake score. Having the 1-Click Auto-Fix, Word/PDF download, and chat coach all free is refreshing.',
   },
 ];
 
 const Testimonials: React.FC = () => {
   return (
-    <section className="py-20 bg-white">
+    <section className="py-20 bg-white border-b border-[#e6e0d4]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-16">
-          <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
-            Loved by Job Seekers
+        <div className="max-w-2xl mb-12">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#0f6b56]">
+            Why Candidates Use It
+          </span>
+          <h2 className="font-editorial text-3xl sm:text-4xl font-bold text-[#142822] mt-2">
+            Designed around real application bottlenecks.
           </h2>
-          <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-            Built to give candidates fast, transparent ATS feedback
-          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {testimonials.map((testimonial) => (
-            <Card key={testimonial.name} hover>
-              <div className="flex items-center mb-4">
-                <div className="w-11 h-11 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold flex items-center justify-center mr-4 flex-shrink-0">
-                  {testimonial.initials}
-                </div>
-                <div>
-                  <h4 className="font-semibold text-gray-900">{testimonial.name}</h4>
-                  <p className="text-sm text-gray-600">
-                    {testimonial.role} at {testimonial.company}
-                  </p>
-                </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {notes.map((item) => (
+            <Card key={item.name} className="bg-[#faf8f5] flex flex-col justify-between">
+              <p className="text-sm text-[#142822] leading-relaxed mb-6">
+                &ldquo;{item.quote}&rdquo;
+              </p>
+              <div className="pt-4 border-t border-[#e6e0d4]">
+                <div className="text-sm font-bold text-[#142822]">{item.name}</div>
+                <div className="text-xs text-[#4a5953]">{item.role}</div>
               </div>
-
-              <div className="flex mb-3">
-                {Array.from({ length: testimonial.rating }).map((_, i) => (
-                  <StarIcon key={i} className="h-5 w-5 text-yellow-400" />
-                ))}
-              </div>
-
-              <p className="text-gray-700 leading-relaxed">{testimonial.text}</p>
             </Card>
           ))}
         </div>

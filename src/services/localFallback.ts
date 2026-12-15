@@ -3,8 +3,10 @@ import type {
   ExperienceLevel,
   Resume,
   ResumeAnalysis,
+  ShowcaseResume,
   User,
 } from '../types';
+import { CURATED_SHOWCASE_RESUMES } from '../data/showcaseResumes';
 import {
   generateResumeFixReply,
   runDeterministicAtsAnalysis,
@@ -16,6 +18,7 @@ const MAX_DOCX_XML_BYTES = 20 * 1024 * 1024;
 const SESSION_USER_KEY = 'ats_browser_profile';
 const SESSION_RESUMES_KEY = 'ats_browser_resumes';
 const SESSION_ANALYSES_KEY = 'ats_browser_analyses';
+const SESSION_SHOWCASE_KEY = 'ats_browser_showcase';
 
 export interface LocalAnalysisOptions {
   jobDescription?: string;
@@ -231,5 +234,132 @@ B.Tech in Computer Science - KIET Group of Institutions (2023 - 2027)`;
       reply: generateResumeFixReply({ question, analysis }),
       source: 'assistant',
     };
+  },
+  getShowcase(): ShowcaseResume[] {
+    const custom = readSessionJson<ShowcaseResume[]>(SESSION_SHOWCASE_KEY, []);
+    return [...custom, ...CURATED_SHOWCASE_RESUMES].sort((a, b) => b.atsScore - a.atsScore);
+  },
+  submitShowcase(params: {
+    resumeId: string;
+    displayName?: string;
+    headline?: string;
+    linkedinUrl?: string;
+    githubUrl?: string;
+    analysis?: ResumeAnalysis | null;
+  }): ShowcaseResume {
+    const analysis = params.analysis || this.getAnalysis(params.resumeId);
+    if (analysis.scores.overall < 80) {
+      throw new Error('Only resumes scoring 80% or higher can be added to the Top Resumes Showcase.');
+    }
+    const rawText = analysis.extractedText || analysis.extractedTextSnippet || '';
+    const scrubbed = rawText
+      .replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, '[email-redacted]')
+      .replace(/(\+?\d[\d\s\-()]{7,}\d)/g, '[phone-redacted]');
+
+    const entry: ShowcaseResume = {
+      id: `community-${Date.now()}`,
+      candidateName: (params.displayName || 'Community Contributor').trim(),
+      headline: (params.headline || analysis.targetRole || 'Software Engineer').trim(),
+      targetRole: analysis.targetRole || 'Full Stack Developer',
+      experienceLevel: analysis.experienceLevel || 'fresher',
+      companyTier: analysis.companyTier || 'standard',
+      atsScore: analysis.scores.overall,
+      sourceLabel: 'Community Opt-In (PII Scrubbed)',
+      linkedinUrl: params.linkedinUrl?.startsWith('https://') ? params.linkedinUrl : undefined,
+      githubUrl: params.githubUrl?.startsWith('https://') ? params.githubUrl : undefined,
+      whyItScoredHigh: [
+        `Scored ${analysis.scores.overall}% overall ATS score (${analysis.scores.keywordMatch}% keyword match)`,
+        analysis.summary || 'Verified ATS structure and measurable bullets',
+      ],
+      standoutKeywords: analysis.keywords.found.slice(0, 10),
+      sampleBullets: scrubbed
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => /^([•\-–—*]|\d+[.)])\s+/.test(l))
+        .map((l) => l.replace(/^([•\-–—*]|\d+[.)])\s+/, '').trim())
+        .slice(0, 3),
+      redactedResumeText: scrubbed.slice(0, 6000),
+      createdAt: new Date().toISOString(),
+    };
+    const existing = readSessionJson<ShowcaseResume[]>(SESSION_SHOWCASE_KEY, []);
+    writeSessionJson(SESSION_SHOWCASE_KEY, [entry, ...existing]);
+    return entry;
+  },
+  async importGitHubShowcase(params: {
+    username: string;
+    targetRole?: string;
+    linkedinUrl?: string;
+  }): Promise<ShowcaseResume> {
+    const cleanUser = params.username.trim();
+    if (!/^[a-zA-Z0-9-]{1,39}$/.test(cleanUser)) {
+      throw new Error('Enter a valid public GitHub username.');
+    }
+    const profileRes = await fetch(`https://api.github.com/users/${encodeURIComponent(cleanUser)}`);
+    if (!profileRes.ok) {
+      throw new Error('Public GitHub profile not found.');
+    }
+    const profile = (await profileRes.json()) as {
+      name?: string;
+      bio?: string;
+      location?: string;
+      html_url?: string;
+    };
+    let readme = '';
+    const readmeRes = await fetch(
+      `https://raw.githubusercontent.com/${encodeURIComponent(cleanUser)}/${encodeURIComponent(cleanUser)}/main/README.md`
+    );
+    if (readmeRes.ok) {
+      readme = (await readmeRes.text()).slice(0, 8000);
+    }
+    const combined = [
+      profile.name || cleanUser,
+      profile.location || '',
+      profile.html_url || '',
+      profile.bio ? `SUMMARY\n${profile.bio}` : '',
+      readme ? `PROJECTS\n${readme}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    if (combined.length < 80) {
+      throw new Error('Public GitHub profile has insufficient bio/README text to analyze.');
+    }
+    const analysis = runDeterministicAtsAnalysis({
+      resumeId: `gh-${cleanUser}`,
+      fileName: `${cleanUser}-github.md`,
+      resumeText: combined,
+      targetRole: params.targetRole || 'Full Stack Developer',
+      experienceLevel: 'fresher',
+    });
+    if (analysis.scores.overall < 70) {
+      throw new Error(`Public profile scored ${analysis.scores.overall}%. Only 70%+ profiles are showcased.`);
+    }
+    const entry: ShowcaseResume = {
+      id: `gh-${cleanUser.toLowerCase()}`,
+      candidateName: profile.name || cleanUser,
+      headline: profile.bio?.slice(0, 80) || `${params.targetRole || 'Developer'} (Public GitHub)`,
+      targetRole: params.targetRole || 'Full Stack Developer',
+      experienceLevel: 'fresher',
+      companyTier: 'standard',
+      atsScore: analysis.scores.overall,
+      sourceLabel: 'Public GitHub Profile',
+      githubUrl: profile.html_url || `https://github.com/${cleanUser}`,
+      linkedinUrl: params.linkedinUrl?.startsWith('https://') ? params.linkedinUrl : undefined,
+      whyItScoredHigh: [
+        `Evaluated public GitHub README at ${analysis.scores.overall}% ATS readiness`,
+        `Matched ${analysis.keywords.found.length} target keywords`,
+      ],
+      standoutKeywords: analysis.keywords.found.slice(0, 10),
+      sampleBullets: combined
+        .split(/\r?\n/)
+        .filter((l) => l.trim().startsWith('-') || l.trim().startsWith('*'))
+        .map((l) => l.replace(/^[-*]\s*/, '').trim())
+        .slice(0, 3),
+      redactedResumeText: combined.slice(0, 6000),
+      createdAt: new Date().toISOString(),
+    };
+    const existing = readSessionJson<ShowcaseResume[]>(SESSION_SHOWCASE_KEY, []);
+    writeSessionJson(SESSION_SHOWCASE_KEY, [entry, ...existing.filter((x) => x.id !== entry.id)]);
+    return entry;
   },
 };

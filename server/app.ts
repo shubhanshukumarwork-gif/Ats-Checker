@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import { requireCsrf } from './middleware/auth.ts';
 import { createAuthRouter } from './routes/auth.ts';
 import { createResumesRouter } from './routes/resumes.ts';
+import { createShowcaseRouter } from './routes/showcase.ts';
 
 function getAllowedOrigins(): Set<string> {
   const origins = new Set<string>([
@@ -114,6 +115,7 @@ export function createApp() {
   app.use('/api', requireCsrf);
   app.use('/api/auth', createAuthRouter());
   app.use('/api/resumes', createResumesRouter());
+  app.use('/api/showcase', createShowcaseRouter());
 
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'API endpoint not found.' });

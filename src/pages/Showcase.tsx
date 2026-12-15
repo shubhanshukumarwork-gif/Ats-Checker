@@ -1,0 +1,431 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  TrophyIcon,
+  ArrowTopRightOnSquareIcon,
+  Squares2X2Icon,
+  ShieldCheckIcon,
+  CodeBracketIcon,
+} from '@heroicons/react/24/outline';
+import Navbar from '../components/common/Navbar';
+import DashboardLayout from '../components/dashboard/DashboardLayout';
+import Card from '../components/common/Card';
+import Button from '../components/common/Button';
+import { useAuth } from '../contexts/AuthContext';
+import { showcaseService } from '../services/showcase';
+import type { ResumeAnalysis, ShowcaseResume } from '../types';
+
+const Showcase: React.FC = () => {
+  const { isAuthenticated, loginDemo } = useAuth();
+  const navigate = useNavigate();
+
+  const [items, setItems] = useState<ShowcaseResume[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [levelFilter, setLevelFilter] = useState('all');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // Public GitHub importer state
+  const [ghUsername, setGhUsername] = useState('');
+  const [ghRole, setGhRole] = useState('Full Stack Developer');
+  const [ghLinkedin, setGhLinkedin] = useState('');
+  const [isImporting, setIsImporting] = useState(false);
+  const [importStatus, setImportStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(
+    null
+  );
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        setIsLoading(true);
+        const list = await showcaseService.getShowcaseResumes();
+        if (active) {
+          setItems(list);
+          if (list.length > 0) setSelectedId(list[0].id);
+        }
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filtered = useMemo(() => {
+    return items.filter((item) => {
+      if (roleFilter !== 'all' && !item.targetRole.toLowerCase().includes(roleFilter)) {
+        return false;
+      }
+      if (levelFilter === 'faang') return item.companyTier === 'faang';
+      if (levelFilter !== 'all' && item.experienceLevel !== levelFilter) return false;
+      return true;
+    });
+  }, [items, roleFilter, levelFilter]);
+
+  const activeItem = useMemo(
+    () => filtered.find((i) => i.id === selectedId) || filtered[0] || null,
+    [filtered, selectedId]
+  );
+
+  const handleUseInBuilder = async (entry: ShowcaseResume) => {
+    if (!isAuthenticated) {
+      await loginDemo();
+    }
+    const syntheticAnalysis: ResumeAnalysis = {
+      id: `from-${entry.id}`,
+      resumeId: entry.id,
+      fileName: `${entry.candidateName.replace(/\s+/g, '_')}.txt`,
+      targetRole: entry.targetRole,
+      experienceLevel: entry.experienceLevel,
+      companyTier: entry.companyTier,
+      extractedText: entry.redactedResumeText,
+      scores: {
+        overall: entry.atsScore,
+        keywordMatch: entry.atsScore,
+        formatting: entry.atsScore,
+        skills: entry.atsScore,
+        experience: entry.atsScore,
+        education: entry.atsScore,
+      },
+      keywords: {
+        found: entry.standoutKeywords,
+        missing: [],
+        matchPercentage: 100,
+      },
+      suggestions: [],
+      weakBulletPoints: [],
+      createdAt: entry.createdAt,
+    };
+    navigate('/dashboard/builder', { state: { fromAnalysis: syntheticAnalysis } });
+  };
+
+  const handleImportGitHub = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ghUsername.trim()) return;
+    try {
+      setIsImporting(true);
+      setImportStatus(null);
+      if (!isAuthenticated) {
+        await loginDemo();
+      }
+      const created = await showcaseService.importFromGitHub({
+        username: ghUsername.trim(),
+        targetRole: ghRole,
+        linkedinUrl: ghLinkedin.trim() || undefined,
+      });
+      setItems((prev) => [created, ...prev.filter((x) => x.id !== created.id)]);
+      setSelectedId(created.id);
+      setGhUsername('');
+      setGhLinkedin('');
+      setImportStatus({
+        type: 'success',
+        text: `Imported ${created.candidateName} (${created.atsScore}% ATS) into the Top Resumes Showcase!`,
+      });
+    } catch (err) {
+      setImportStatus({
+        type: 'error',
+        text: (err as Error).message || 'Could not import public GitHub profile.',
+      });
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
+  const content = (
+    <div className="space-y-8">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#c26d1f] mb-2">
+            <TrophyIcon className="h-4 w-4" />
+            <span>Top Resumes Showcase</span>
+          </div>
+          <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-[#142822]">
+            Study resumes that score 85%+ and actually pass.
+          </h1>
+          <p className="text-[#4a5953] mt-2 max-w-3xl text-sm sm:text-base">
+            Every resume here is either from an open-source portfolio or an explicit opt-in
+            submission scoring 80%+. Private contact info is scrubbed while public LinkedIn &amp;
+            GitHub links stay intact so you can learn and connect.
+          </p>
+        </div>
+        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#e8f3ef] text-[#0f6b56] text-xs font-medium border border-[#cde3db] flex-shrink-0">
+          <ShieldCheckIcon className="h-4 w-4" />
+          <span>PII-Scrubbed &amp; Consent-First</span>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <Card padding="sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-[#4a5953] mr-1">Role:</span>
+            {[
+              { id: 'all', label: 'All Roles' },
+              { id: 'full stack', label: 'Full Stack' },
+              { id: 'backend', label: 'Backend' },
+              { id: 'frontend', label: 'Frontend' },
+              { id: 'data', label: 'Data / ML' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setRoleFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                  roleFilter === tab.id
+                    ? 'bg-[#0f6b56] text-white'
+                    : 'bg-[#f3efe7] text-[#4a5953] hover:text-[#142822]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-[#4a5953] mr-1">Track:</span>
+            {[
+              { id: 'all', label: 'All Levels' },
+              { id: 'fresher', label: 'Fresher' },
+              { id: 'mid', label: 'Mid-Level' },
+              { id: 'senior', label: 'Senior' },
+              { id: 'faang', label: 'FAANG' },
+            ].map((lvl) => (
+              <button
+                key={lvl.id}
+                type="button"
+                onClick={() => setLevelFilter(lvl.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                  levelFilter === lvl.id
+                    ? 'bg-[#142822] text-white'
+                    : 'bg-[#f3efe7] text-[#4a5953] hover:text-[#142822]'
+                }`}
+              >
+                {lvl.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      {/* Split Gallery + Detail Reader */}
+      {isLoading ? (
+        <div className="py-16 flex justify-center">
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#0f6b56]" />
+        </div>
+      ) : filtered.length === 0 ? (
+        <Card className="text-center py-12">
+          <p className="text-[#4a5953]">No showcase resumes match that filter yet.</p>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* List */}
+          <div className="lg:col-span-5 space-y-3">
+            {filtered.map((item) => {
+              const selected = activeItem?.id === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSelectedId(item.id)}
+                  className={`w-full text-left p-5 rounded-2xl border transition cursor-pointer ${
+                    selected
+                      ? 'bg-white border-[#0f6b56] ring-2 ring-[#0f6b56]/15 shadow-sm'
+                      : 'bg-white border-[#e6e0d4] hover:border-[#b9c6bf]'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-bold text-[#142822]">{item.candidateName}</h3>
+                      <p className="text-xs text-[#4a5953] mt-0.5">{item.headline}</p>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-[#e8f3ef] text-[#0f6b56] text-xs font-bold flex-shrink-0">
+                      {item.atsScore}%
+                    </span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[#4a5953]">
+                    <span className="px-2 py-0.5 bg-[#f3efe7] rounded-md font-medium">
+                      {item.targetRole}
+                    </span>
+                    <span className="capitalize">{item.experienceLevel}</span>
+                    {item.companyTier === 'faang' && (
+                      <span className="px-2 py-0.5 bg-amber-50 text-[#c26d1f] rounded-md font-semibold">
+                        FAANG
+                      </span>
+                    )}
+                    <span>&bull; {item.sourceLabel}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Detail Inspector */}
+          {activeItem && (
+            <div className="lg:col-span-7 space-y-5">
+              <Card>
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-[#efeae0]">
+                  <div>
+                    <div className="flex items-center gap-2.5">
+                      <h2 className="font-editorial text-2xl font-bold text-[#142822]">
+                        {activeItem.candidateName}
+                      </h2>
+                      <span className="px-3 py-0.5 rounded-full bg-[#e8f3ef] text-[#0f6b56] text-xs font-bold">
+                        {activeItem.atsScore}% ATS Score
+                      </span>
+                    </div>
+                    <p className="text-sm text-[#4a5953] mt-1">{activeItem.headline}</p>
+                    <div className="flex flex-wrap items-center gap-3 mt-3">
+                      {activeItem.linkedinUrl && (
+                        <a
+                          href={activeItem.linkedinUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#e8f3ef] text-[#0f6b56] text-xs font-semibold hover:bg-[#d8ece5] transition"
+                        >
+                          <span>LinkedIn Profile</span>
+                          <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                      {activeItem.githubUrl && (
+                        <a
+                          href={activeItem.githubUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#f3efe7] text-[#142822] text-xs font-semibold hover:bg-[#e7e1d5] transition"
+                        >
+                          <span>GitHub Profile</span>
+                          <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  <Button size="sm" onClick={() => void handleUseInBuilder(activeItem)}>
+                    <Squares2X2Icon className="h-4 w-4 mr-1.5" />
+                    Use Structure in Builder
+                  </Button>
+                </div>
+
+                {/* Why It Scored High */}
+                <div className="mt-5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#0f6b56] mb-2">
+                    Why This Resume Passes ATS Screening
+                  </h4>
+                  <ul className="space-y-1.5 text-sm text-[#142822]">
+                    {activeItem.whyItScoredHigh.map((reason) => (
+                      <li key={reason}>&bull; {reason}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Standout Keywords */}
+                <div className="mt-5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#4a5953] mb-2">
+                    Standout Keywords Included
+                  </h4>
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeItem.standoutKeywords.map((kw) => (
+                      <span
+                        key={kw}
+                        className="px-2.5 py-1 rounded-full bg-[#f3efe7] text-[#142822] text-xs font-medium border border-[#e6e0d4]"
+                      >
+                        {kw}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Redacted Paper Preview */}
+                <div className="mt-6">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#4a5953] mb-2">
+                    PII-Scrubbed Resume Content
+                  </h4>
+                  <pre className="bg-[#faf8f5] border border-[#e6e0d4] rounded-xl p-4 text-xs text-[#142822] whitespace-pre-wrap font-sans leading-relaxed max-h-96 overflow-y-auto">
+                    {activeItem.redactedResumeText}
+                  </pre>
+                </div>
+              </Card>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Import Public GitHub Profile to Showcase */}
+      <Card className="bg-[#f3efe7]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="max-w-xl">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0f6b56] mb-1.5">
+              <CodeBracketIcon className="h-4 w-4" />
+              <span>Public Open-Source Importer</span>
+            </div>
+            <h3 className="text-xl font-bold text-[#142822]">
+              Evaluate &amp; feature a public GitHub profile README
+            </h3>
+            <p className="text-xs sm:text-sm text-[#4a5953] mt-1">
+              Enter any public GitHub username whose profile README lists projects/skills. Our ATS
+              engine scores it and showcases profiles scoring 70%+ with proper attribution (no
+              private scraping).
+            </p>
+          </div>
+
+          <form onSubmit={handleImportGitHub} className="flex flex-col sm:flex-row gap-2.5 flex-1">
+            <input
+              type="text"
+              value={ghUsername}
+              onChange={(e) => setGhUsername(e.target.value)}
+              placeholder="GitHub username (e.g. shubhanshukumarwork-gif)"
+              className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-[#d6cfc2] text-sm outline-none focus:border-[#0f6b56]"
+              required
+            />
+            <input
+              type="text"
+              value={ghRole}
+              onChange={(e) => setGhRole(e.target.value)}
+              placeholder="Target Role"
+              className="sm:w-44 px-3.5 py-2.5 rounded-xl bg-white border border-[#d6cfc2] text-sm outline-none focus:border-[#0f6b56]"
+            />
+            <input
+              type="url"
+              value={ghLinkedin}
+              onChange={(e) => setGhLinkedin(e.target.value)}
+              placeholder="Optional LinkedIn URL"
+              className="sm:w-48 px-3.5 py-2.5 rounded-xl bg-white border border-[#d6cfc2] text-sm outline-none focus:border-[#0f6b56]"
+            />
+            <Button type="submit" size="sm" isLoading={isImporting}>
+              Analyze &amp; Add
+            </Button>
+          </form>
+        </div>
+        {importStatus && (
+          <div
+            role="status"
+            className={`mt-4 p-3 rounded-xl text-xs font-medium border ${
+              importStatus.type === 'success'
+                ? 'bg-[#e8f3ef] border-[#cde3db] text-[#0f6b56]'
+                : 'bg-red-50 border-red-200 text-red-700'
+            }`}
+          >
+            {importStatus.text}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+
+  if (isAuthenticated) {
+    return <DashboardLayout>{content}</DashboardLayout>;
+  }
+
+  return (
+    <div className="min-h-screen bg-[#faf8f5]">
+      <Navbar />
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16">{content}</main>
+    </div>
+  );
+};
+
+export default Showcase;

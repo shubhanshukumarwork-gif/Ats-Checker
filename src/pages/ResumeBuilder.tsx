@@ -451,8 +451,8 @@ const ResumeBuilder: React.FC = () => {
                   onClick={() => handleSelectTemplate(tpl)}
                   className={`text-left p-3 rounded-xl border transition cursor-pointer ${
                     active
-                      ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-200'
-                      : 'border-gray-200 hover:border-blue-300 bg-white'
+                      ? 'border-[#0f6b56] bg-[#e8f3ef]/70 ring-2 ring-[#0f6b56]/20'
+                      : 'border-[#e6e0d4] hover:border-[#0f6b56]/50 bg-white'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">

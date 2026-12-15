@@ -4,55 +4,51 @@ import { useNavigate } from 'react-router-dom';
 import Card from '../common/Card';
 import Button from '../common/Button';
 
-const freePillars = [
+const pillars = [
   {
-    name: 'ATS Analyzer',
+    name: 'ATS Scorer & Calibration',
     badge: 'Always Free',
     price: '$0',
     period: 'forever',
     description: 'Calibrated for Fresher, Mid-Level, Senior & FAANG screening',
     features: [
-      'Real PDF & DOCX parsing',
-      'Fresher / Mid / Senior scoring calibration',
+      'Real PDF & DOCX text extraction',
+      'Fresher / Mid / Senior scoring rules',
       'FAANG Google-XYZ readiness checklist',
-      'Job description keyword gap matching',
+      'Target Job Description keyword gap matching',
     ],
     cta: 'Check Resume Free',
-    route: '/signup',
     popular: false,
   },
   {
-    name: 'Top 10 Templates + AI Fix Coach',
+    name: 'Builder + Top 10 Templates + Fix Chat',
     badge: '100% Free Access',
     price: '$0',
     period: 'no paywall',
-    description: 'Everything unlocked for every student & job seeker',
+    description: 'Every single tool unlocked for every student & job seeker',
     features: [
-      '10 global ATS-tested templates (Jake, Harvard, FAANGPath, Deedy & more)',
-      'Free AI Resume Fix Assistant chat box',
-      'Instant weak-bullet XYZ rewrites',
-      'Live ATS score preview while editing',
-      'Unlimited exports & clean PDF printing',
-      'Full score history & analytics',
+      '10 global ATS-tested templates',
+      '1-Click Auto-Fix on weak bullets & missing skills',
+      'Auto-scrolling AI Resume Fix Assistant chat',
+      'Download actual scored/fixed PDF & Word (.doc)',
+      'Browse & share 85%+ Top Resumes Showcase',
     ],
-    cta: 'Open Builder & Coach',
-    route: '/signup',
+    cta: 'Open Resume Studio',
     popular: true,
   },
   {
-    name: 'Self-Host / Gemini AI Mode',
-    badge: 'Open Stack',
+    name: 'Open GitHub & Gemini Stack',
+    badge: 'Optional AI Boost',
     price: '$0',
-    period: 'BYO key',
-    description: 'Optional Gemini API boost with your own API key',
+    period: 'open source',
+    description: 'Runs offline in Browser Studio or with your Gemini API key',
     features: [
-      'Express + Node.js API included',
-      'Gemini 4 Hydrogen semantic analysis',
-      'Cookie auth, CSRF & rate limiting',
-      'Deployable to Vercel in 1 click',
+      'Zero watermarks on PDF or Word exports',
+      'PII-scrubbed public showcase sharing',
+      'Import & score public GitHub profile READMEs',
+      'Express + TypeScript backend included',
     ],
-    cta: 'Get Started Free',
-    route: '/signup',
+    cta: 'Start Free',
     popular: false,
   },
 ];
@@ -61,24 +57,26 @@ const Pricing: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <section id="pricing" className="py-20 bg-gradient-to-br from-gray-50 to-blue-50">
+    <section id="pricing" className="py-20 bg-[#faf8f5] border-b border-[#e6e0d4]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-16">
-          <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
-            100% Free for Job Seekers
+        <div className="text-center max-w-2xl mx-auto mb-14">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#0f6b56]">
+            Zero Paywalls
+          </span>
+          <h2 className="font-editorial text-3xl sm:text-4xl font-bold text-[#142822] mt-2">
+            Built to be genuinely free for candidates.
           </h2>
-          <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-            Every template, ATS check, FAANG calibration, and AI fix chat is completely free—no
-            credit card or subscriptions required.
+          <p className="text-[#4a5953] mt-3">
+            No locked scores, no credit card traps, and no watermarks on your downloaded resume.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {freePillars.map((plan) => (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {pillars.map((plan) => (
             <div key={plan.name} className="relative">
               {plan.popular && (
-                <div className="absolute -top-4 left-1/2 transform -translate-x-1/2 z-10">
-                  <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 py-1 rounded-full text-sm font-semibold shadow-sm">
+                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-10">
+                  <span className="bg-[#0f6b56] text-white px-4 py-1 rounded-full text-xs font-semibold shadow-xs whitespace-nowrap">
                     {plan.badge}
                   </span>
                 </div>
@@ -86,22 +84,26 @@ const Pricing: React.FC = () => {
 
               <Card
                 padding="lg"
-                className={plan.popular ? 'border-2 border-blue-600 h-full' : 'h-full'}
+                className={
+                  plan.popular ? 'border-2 border-[#0f6b56] h-full' : 'h-full'
+                }
               >
-                <div className="text-center mb-8">
-                  <h3 className="text-2xl font-bold text-gray-900 mb-2">{plan.name}</h3>
-                  <p className="text-gray-600 mb-4">{plan.description}</p>
-                  <div className="flex items-baseline justify-center">
-                    <span className="text-5xl font-bold text-gray-900">{plan.price}</span>
-                    <span className="text-gray-600 ml-2">{plan.period}</span>
+                <div className="mb-6">
+                  <h3 className="text-xl font-bold text-[#142822] mb-1.5">{plan.name}</h3>
+                  <p className="text-sm text-[#4a5953] mb-4">{plan.description}</p>
+                  <div className="flex items-baseline">
+                    <span className="font-editorial text-4xl font-bold text-[#142822]">
+                      {plan.price}
+                    </span>
+                    <span className="text-sm text-[#4a5953] ml-2">{plan.period}</span>
                   </div>
                 </div>
 
-                <ul className="space-y-4 mb-8">
+                <ul className="space-y-3 mb-8 text-sm">
                   {plan.features.map((feature) => (
-                    <li key={feature} className="flex items-start">
-                      <CheckIcon className="h-5 w-5 text-green-500 mr-3 mt-0.5 flex-shrink-0" />
-                      <span className="text-gray-700">{feature}</span>
+                    <li key={feature} className="flex items-start gap-2.5">
+                      <CheckIcon className="h-4 w-4 text-[#0f6b56] mt-1 flex-shrink-0" />
+                      <span className="text-[#142822]">{feature}</span>
                     </li>
                   ))}
                 </ul>
@@ -109,7 +111,7 @@ const Pricing: React.FC = () => {
                 <Button
                   variant={plan.popular ? 'primary' : 'outline'}
                   fullWidth
-                  onClick={() => navigate(plan.route)}
+                  onClick={() => navigate('/signup')}
                 >
                   {plan.cta}
                 </Button>

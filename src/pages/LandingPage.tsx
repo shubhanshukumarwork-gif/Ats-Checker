@@ -9,7 +9,7 @@ import Footer from '../components/landing/Footer';
 
 const LandingPage: React.FC = () => {
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-[#faf8f5]">
       <Navbar />
       <Hero />
       <Features />

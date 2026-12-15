@@ -171,4 +171,53 @@ describe('ATSChecker API & Security', () => {
     expect(chatRes.status).toBe(200);
     expect(chatRes.body.reply).toContain('AWS');
   });
+
+  it('serves showcase resumes and scrubs PII on opt-in showcase submissions', async () => {
+    const app = createApp();
+    const listRes = await request(app).get('/api/showcase');
+    expect(listRes.status).toBe(200);
+    expect(Array.isArray(listRes.body)).toBe(true);
+    expect(listRes.body.length).toBeGreaterThanOrEqual(4);
+
+    const agent = request.agent(app);
+    const csrf = await getCsrf(agent);
+    await agent.post('/api/auth/demo').set('X-CSRF-Token', csrf);
+
+    const highScoreText = `Maya Kapoor | maya.private@gmail.com | +91 9811199999
+SUMMARY
+Full Stack Developer building React, TypeScript, Node.js, Express, REST API, SQL, Docker, AWS, CI/CD, Git, Jest applications.
+TECHNICAL SKILLS
+React, TypeScript, JavaScript, Node.js, Express, REST API, SQL, MongoDB, PostgreSQL, Docker, AWS, CI/CD, Git, Tailwind CSS, Testing, JWT, Authentication
+EXPERIENCE
+Software Engineer | CloudScale | 2024 - 2026
+- Architected 12 REST API endpoints cutting p95 latency by 45% across 20,000+ users.
+- Automated Docker and CI/CD Jest pipelines reducing deployment failures by 60%.
+EDUCATION
+B.Tech Computer Science 2024`;
+
+    const analyzeRes = await agent
+      .post('/api/resumes/analyze-text')
+      .set('X-CSRF-Token', csrf)
+      .send({
+        fileName: 'Maya_Resume.pdf',
+        targetRole: 'Full Stack Developer',
+        experienceLevel: 'mid',
+        resumeText: highScoreText,
+      });
+    expect(analyzeRes.status).toBe(201);
+    expect(analyzeRes.body.analysis.scores.overall).toBeGreaterThanOrEqual(80);
+
+    const submitRes = await agent
+      .post('/api/showcase/submit')
+      .set('X-CSRF-Token', csrf)
+      .send({
+        resumeId: analyzeRes.body.resume.id,
+        displayName: 'Maya Kapoor',
+        linkedinUrl: 'https://www.linkedin.com/in/maya-kapoor',
+      });
+    expect(submitRes.status).toBe(201);
+    expect(submitRes.body.redactedResumeText).not.toContain('maya.private@gmail.com');
+    expect(submitRes.body.redactedResumeText).not.toContain('9811199999');
+    expect(submitRes.body.linkedinUrl).toBe('https://www.linkedin.com/in/maya-kapoor');
+  });
 });

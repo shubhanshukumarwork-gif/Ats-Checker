@@ -6,14 +6,15 @@ import LandingPage from './pages/LandingPage';
 const Login = lazy(() => import('./pages/Login'));
 const Signup = lazy(() => import('./pages/Signup'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const Showcase = lazy(() => import('./pages/Showcase'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const ResumeBuilder = lazy(() => import('./pages/ResumeBuilder'));
 const ResumeResults = lazy(() => import('./pages/ResumeResults'));
 const Settings = lazy(() => import('./pages/Settings'));
 
 const PageLoader: React.FC = () => (
-  <div className="min-h-screen flex items-center justify-center bg-gray-50">
-    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
+  <div className="min-h-screen flex items-center justify-center bg-[#faf8f5]">
+    <div className="animate-spin rounded-full h-11 w-11 border-b-2 border-[#0f6b56]" />
   </div>
 );
 
@@ -63,6 +64,7 @@ const AppRoutes: React.FC = () => {
       <ScrollToHash />
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/showcase" element={<Showcase />} />
         <Route
           path="/login"
           element={

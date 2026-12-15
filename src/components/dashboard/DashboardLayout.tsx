@@ -1,12 +1,12 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  HomeIcon,
-  DocumentTextIcon,
+  DocumentMagnifyingGlassIcon,
+  Squares2X2Icon,
+  TrophyIcon,
   ChartBarIcon,
   Cog6ToothIcon,
   ArrowRightOnRectangleIcon,
-  Squares2X2Icon,
 } from '@heroicons/react/24/outline';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -15,10 +15,10 @@ interface DashboardLayoutProps {
 }
 
 const navItems = [
-  { name: 'Dashboard', path: '/dashboard', icon: HomeIcon },
-  { name: 'Builder (10)', path: '/dashboard/builder', icon: Squares2X2Icon },
-  { name: 'My Resumes', path: '/dashboard/resumes', icon: DocumentTextIcon },
-  { name: 'Analytics', path: '/dashboard/analytics', icon: ChartBarIcon },
+  { name: 'Check Resume', path: '/dashboard', icon: DocumentMagnifyingGlassIcon },
+  { name: 'Builder & 10 Templates', path: '/dashboard/builder', icon: Squares2X2Icon },
+  { name: 'Top Resumes', path: '/showcase', icon: TrophyIcon },
+  { name: 'History & Trends', path: '/dashboard/analytics', icon: ChartBarIcon },
   { name: 'Settings', path: '/dashboard/settings', icon: Cog6ToothIcon },
 ];
 
@@ -31,50 +31,70 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Top Navigation */}
-      <nav className="bg-white shadow-sm fixed w-full z-40 border-b border-gray-100">
+    <div className="min-h-screen bg-[#faf8f5] text-[#142822]">
+      {/* Studio Top Bar (replaces old admin sidebar for a clean editorial workspace) */}
+      <header className="studio-bar bg-white/95 backdrop-blur-md border-b border-[#e6e0d4] sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center space-x-3">
-              <Link to="/" className="flex items-center space-x-2">
-                <div className="w-8 h-8 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-xl">A</span>
+          <div className="flex items-center justify-between h-16 gap-4">
+            <div className="flex items-center gap-3 flex-shrink-0">
+              <Link to="/" className="flex items-center gap-2.5">
+                <div className="w-8 h-8 bg-[#0f6b56] rounded-xl flex items-center justify-center">
+                  <span className="text-white font-editorial font-bold text-base">A</span>
                 </div>
-                <span className="text-xl font-bold text-gray-900">ATSChecker</span>
+                <span className="text-lg font-bold tracking-tight text-[#142822]">
+                  ATSChecker
+                </span>
               </Link>
               {backendMode === 'local' && (
-                <span className="hidden sm:inline-block px-2 py-0.5 text-xs font-medium bg-indigo-50 text-indigo-700 rounded-full">
-                  Browser Mode
+                <span className="hidden lg:inline-block px-2.5 py-0.5 text-[11px] font-medium bg-[#f3efe7] text-[#4a5953] rounded-full border border-[#e6e0d4]">
+                  Browser Studio
                 </span>
               )}
-              <span className="hidden md:inline-block px-2 py-0.5 text-xs font-medium bg-green-50 text-green-700 rounded-full">
-                100% Free
-              </span>
             </div>
 
-            <div className="flex items-center space-x-4">
+            {/* Desktop Workspace Navigation Pills */}
+            <nav className="hidden md:flex items-center gap-1 bg-[#f3efe7] p-1 rounded-xl border border-[#e6e0d4]">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive =
+                  location.pathname === item.path ||
+                  (item.path === '/dashboard/analytics' &&
+                    location.pathname === '/dashboard/resumes');
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition ${
+                      isActive
+                        ? 'bg-white text-[#142822] shadow-xs'
+                        : 'text-[#4a5953] hover:text-[#142822]'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{item.name}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="flex items-center gap-3 flex-shrink-0">
               <div className="text-right hidden sm:block">
-                <p className="text-sm font-medium text-gray-900">{user?.name}</p>
-                <p className="text-xs text-gray-500 capitalize">Free Full Access</p>
+                <p className="text-xs font-semibold text-[#142822]">{user?.name}</p>
+                <p className="text-[11px] text-[#0f6b56]">Free Studio Access</p>
               </div>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="flex items-center space-x-2 text-gray-700 hover:text-red-600 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#4a5953] hover:text-red-700 hover:bg-red-50 transition cursor-pointer"
               >
-                <ArrowRightOnRectangleIcon className="h-5 w-5" />
-                <span className="hidden sm:inline">Logout</span>
+                <ArrowRightOnRectangleIcon className="h-4 w-4" />
+                <span className="hidden sm:inline">Sign out</span>
               </button>
             </div>
           </div>
-        </div>
-      </nav>
 
-      <div className="pt-16 flex">
-        {/* Sidebar */}
-        <aside className="w-64 bg-white shadow-sm fixed h-full hidden md:block border-r border-gray-100">
-          <nav className="mt-8 px-4 space-y-2">
+          {/* Mobile Horizontal Pill Bar */}
+          <nav className="md:hidden flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.path;
@@ -82,47 +102,23 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-all duration-150 ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border ${
                     isActive
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
-                      : 'text-gray-700 hover:bg-gray-100 hover:translate-x-1'
+                      ? 'bg-[#0f6b56] text-white border-[#0f6b56]'
+                      : 'bg-[#f3efe7] text-[#4a5953] border-[#e6e0d4]'
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
-                  <span className="font-medium">{item.name}</span>
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{item.name}</span>
                 </Link>
               );
             })}
           </nav>
-        </aside>
-
-        {/* Main Content */}
-        <main className="flex-1 md:ml-64 p-4 sm:p-8 pb-24 md:pb-8">
-          <div className="max-w-7xl mx-auto">{children}</div>
-        </main>
-      </div>
-
-      {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-40">
-        <div className="grid grid-cols-5 gap-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = location.pathname === item.path;
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={`flex flex-col items-center justify-center py-2.5 ${
-                  isActive ? 'text-blue-600' : 'text-gray-600'
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-                <span className="text-[11px] mt-1 truncate max-w-full px-1">{item.name}</span>
-              </Link>
-            );
-          })}
         </div>
-      </nav>
+      </header>
+
+      {/* Spacious Centered Studio Content */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">{children}</main>
     </div>
   );
 };

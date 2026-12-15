@@ -18,64 +18,77 @@ const Navbar: React.FC = () => {
   };
 
   return (
-    <nav className="bg-white/95 backdrop-blur-sm shadow-sm fixed w-full z-50 border-b border-gray-100">
+    <nav className="bg-[#faf8f5]/95 backdrop-blur-md fixed w-full z-50 border-b border-[#e6e0d4]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16">
           <div className="flex items-center">
-            <Link to="/" className="flex items-center space-x-2">
-              <div className="w-8 h-8 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-xl">A</span>
+            <Link to="/" className="flex items-center space-x-2.5">
+              <div className="w-9 h-9 bg-[#0f6b56] rounded-xl flex items-center justify-center shadow-xs">
+                <span className="text-white font-editorial font-bold text-lg">A</span>
               </div>
-              <span className="text-xl font-bold text-gray-900">ATSChecker</span>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-xl font-bold tracking-tight text-[#142822]">
+                  ATSChecker
+                </span>
+                <span className="hidden sm:inline text-xs font-medium text-[#0f6b56]">
+                  Resume Studio
+                </span>
+              </div>
             </Link>
           </div>
 
           {/* Desktop Menu */}
-          <div className="hidden md:flex items-center space-x-8">
+          <div className="hidden md:flex items-center space-x-7 text-sm font-medium">
             <button
               type="button"
-              onClick={() => handleSectionLink('#features')}
-              className="text-gray-700 hover:text-blue-600 transition cursor-pointer"
+              onClick={() => handleSectionLink('#how-it-works')}
+              className="text-[#4a5953] hover:text-[#142822] transition cursor-pointer"
             >
-              Features
+              How It Works
             </button>
+            <Link to="/showcase" className="text-[#4a5953] hover:text-[#142822] transition">
+              Top Resumes
+            </Link>
             <button
               type="button"
-              onClick={() => handleSectionLink('#pricing')}
-              className="text-gray-700 hover:text-blue-600 transition cursor-pointer"
+              onClick={() => handleSectionLink('#templates-overview')}
+              className="text-[#4a5953] hover:text-[#142822] transition cursor-pointer"
             >
-              Pricing
+              10 Templates
             </button>
             <button
               type="button"
               onClick={() => handleSectionLink('#faq')}
-              className="text-gray-700 hover:text-blue-600 transition cursor-pointer"
+              className="text-[#4a5953] hover:text-[#142822] transition cursor-pointer"
             >
               FAQ
             </button>
             {isAuthenticated ? (
               <>
-                <Link to="/dashboard" className="text-gray-700 hover:text-blue-600 transition">
-                  Dashboard
+                <Link
+                  to="/dashboard"
+                  className="bg-[#0f6b56] text-white px-4 py-2 rounded-xl hover:bg-[#0b5343] transition"
+                >
+                  Open Studio
                 </Link>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="text-gray-700 hover:text-red-600 transition cursor-pointer"
+                  className="text-[#4a5953] hover:text-red-700 transition cursor-pointer"
                 >
                   Logout
                 </button>
               </>
             ) : (
               <>
-                <Link to="/login" className="text-gray-700 hover:text-blue-600 transition">
-                  Login
+                <Link to="/login" className="text-[#4a5953] hover:text-[#142822] transition">
+                  Sign in
                 </Link>
                 <Link
                   to="/signup"
-                  className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-2 rounded-lg hover:shadow-lg transition"
+                  className="bg-[#0f6b56] text-white px-5 py-2.5 rounded-xl hover:bg-[#0b5343] transition shadow-xs"
                 >
-                  Get Started
+                  Check Resume Free
                 </Link>
               </>
             )}
@@ -87,7 +100,7 @@ const Navbar: React.FC = () => {
               type="button"
               onClick={() => setIsOpen(!isOpen)}
               aria-label="Toggle navigation menu"
-              className="text-gray-700 hover:text-blue-600 p-2"
+              className="text-[#142822] p-2"
             >
               {isOpen ? <XMarkIcon className="h-6 w-6" /> : <Bars3Icon className="h-6 w-6" />}
             </button>
@@ -97,26 +110,33 @@ const Navbar: React.FC = () => {
 
       {/* Mobile Menu */}
       {isOpen && (
-        <div className="md:hidden bg-white border-t border-gray-100">
-          <div className="px-4 pt-2 pb-4 space-y-2">
+        <div className="md:hidden bg-[#faf8f5] border-t border-[#e6e0d4]">
+          <div className="px-4 pt-2 pb-4 space-y-1.5 text-sm font-medium">
             <button
               type="button"
-              onClick={() => handleSectionLink('#features')}
-              className="block w-full text-left px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+              onClick={() => handleSectionLink('#how-it-works')}
+              className="block w-full text-left px-3 py-2 text-[#4a5953] hover:bg-[#efeae0] rounded-lg"
             >
-              Features
+              How It Works
             </button>
+            <Link
+              to="/showcase"
+              className="block px-3 py-2 text-[#4a5953] hover:bg-[#efeae0] rounded-lg"
+              onClick={() => setIsOpen(false)}
+            >
+              Top Resumes Showcase
+            </Link>
             <button
               type="button"
-              onClick={() => handleSectionLink('#pricing')}
-              className="block w-full text-left px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+              onClick={() => handleSectionLink('#templates-overview')}
+              className="block w-full text-left px-3 py-2 text-[#4a5953] hover:bg-[#efeae0] rounded-lg"
             >
-              Pricing
+              10 Templates
             </button>
             <button
               type="button"
               onClick={() => handleSectionLink('#faq')}
-              className="block w-full text-left px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+              className="block w-full text-left px-3 py-2 text-[#4a5953] hover:bg-[#efeae0] rounded-lg"
             >
               FAQ
             </button>
@@ -124,10 +144,10 @@ const Navbar: React.FC = () => {
               <>
                 <Link
                   to="/dashboard"
-                  className="block px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+                  className="block px-3 py-2 bg-[#0f6b56] text-white rounded-lg text-center"
                   onClick={() => setIsOpen(false)}
                 >
-                  Dashboard
+                  Open Studio
                 </Link>
                 <button
                   type="button"
@@ -135,7 +155,7 @@ const Navbar: React.FC = () => {
                     setIsOpen(false);
                     void handleLogout();
                   }}
-                  className="block w-full text-left px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+                  className="block w-full text-left px-3 py-2 text-[#4a5953] hover:bg-[#efeae0] rounded-lg"
                 >
                   Logout
                 </button>
@@ -144,17 +164,17 @@ const Navbar: React.FC = () => {
               <>
                 <Link
                   to="/login"
-                  className="block px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+                  className="block px-3 py-2 text-[#4a5953] hover:bg-[#efeae0] rounded-lg"
                   onClick={() => setIsOpen(false)}
                 >
-                  Login
+                  Sign in
                 </Link>
                 <Link
                   to="/signup"
-                  className="block px-3 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg text-center"
+                  className="block px-3 py-2 bg-[#0f6b56] text-white rounded-lg text-center"
                   onClick={() => setIsOpen(false)}
                 >
-                  Get Started
+                  Check Resume Free
                 </Link>
               </>
             )}

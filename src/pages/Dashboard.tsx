@@ -183,16 +183,16 @@ const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
 
   const stats = [
     {
-      label: 'Total Resumes',
+      label: 'Resumes Checked',
       value: resumes.length,
       icon: DocumentTextIcon,
-      color: 'from-blue-600 to-indigo-600',
+      color: 'bg-[#e8f3ef] text-[#0f6b56]',
     },
     {
       label: 'Average Score',
       value: resumes.length > 0 ? `${averageScore}%` : '—',
       icon: ChartBarIcon,
-      color: 'from-green-600 to-emerald-600',
+      color: 'bg-[#f3efe7] text-[#142822]',
     },
     {
       label: mode === 'analytics' ? 'Best Score' : 'Last Upload',
@@ -205,7 +205,7 @@ const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
           ? new Date(resumes[0].uploadDate).toLocaleDateString()
           : 'N/A',
       icon: ClockIcon,
-      color: 'from-purple-600 to-pink-600',
+      color: 'bg-amber-50 text-[#c26d1f]',
     },
   ];
 
@@ -216,7 +216,14 @@ const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
     <DashboardLayout>
       <div>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">{pageTitle}</h1>
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wider text-[#0f6b56] mb-1">
+              Resume Studio
+            </div>
+            <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-[#142822]">
+              {pageTitle}
+            </h1>
+          </div>
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
@@ -255,9 +262,9 @@ const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
                     <p className="text-3xl font-bold text-gray-900">{stat.value}</p>
                   </div>
                   <div
-                    className={`w-12 h-12 bg-gradient-to-r ${stat.color} rounded-lg flex items-center justify-center`}
+                    className={`w-11 h-11 ${stat.color} rounded-xl flex items-center justify-center`}
                   >
-                    <Icon className="h-6 w-6 text-white" />
+                    <Icon className="h-5 w-5" />
                   </div>
                 </div>
               </Card>
@@ -390,7 +397,7 @@ const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
             </div>
 
             {companyTier === 'faang' && (
-              <div className="mb-4 p-3 bg-indigo-50 border border-indigo-200 rounded-lg text-xs text-indigo-800">
+              <div className="mb-4 p-3.5 bg-[#e8f3ef] border border-[#cde3db] rounded-xl text-xs text-[#142822]">
                 <strong>FAANG Calibration Active:</strong> Evaluates Google XYZ impact bullets,
                 DSA/System Design/Testing keywords, and strict 1-page density (80%+ pass bar).
               </div>
@@ -420,8 +427,8 @@ const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
                 onClick={() => setInputMode('file')}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${
                   inputMode === 'file'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-gray-600 hover:bg-gray-100'
+                    ? 'bg-[#0f6b56] text-white'
+                    : 'text-[#4a5953] hover:bg-[#f3efe7]'
                 }`}
               >
                 Upload PDF / DOCX
@@ -431,8 +438,8 @@ const Dashboard: React.FC<DashboardProps> = ({ mode = 'overview' }) => {
                 onClick={() => setInputMode('text')}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${
                   inputMode === 'text'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-gray-600 hover:bg-gray-100'
+                    ? 'bg-[#0f6b56] text-white'
+                    : 'text-[#4a5953] hover:bg-[#f3efe7]'
                 }`}
               >
                 Paste Resume Text

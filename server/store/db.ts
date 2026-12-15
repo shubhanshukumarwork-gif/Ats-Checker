@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import type { Resume, ResumeAnalysis, User } from '../../src/types/index.ts';
+import type {
+  Resume,
+  ResumeAnalysis,
+  ShowcaseResume,
+  User,
+} from '../../src/types/index.ts';
+import { CURATED_SHOWCASE_RESUMES } from '../../src/data/showcaseResumes.ts';
 
 export interface StoredUser extends User {
   passwordHash: string;
@@ -29,6 +35,7 @@ interface DatabaseSchema {
   sessions: StoredSession[];
   resumes: StoredResume[];
   analyses: StoredAnalysis[];
+  showcase: ShowcaseResume[];
 }
 
 const EMPTY_DB: DatabaseSchema = {
@@ -36,6 +43,7 @@ const EMPTY_DB: DatabaseSchema = {
   sessions: [],
   resumes: [],
   analyses: [],
+  showcase: [...CURATED_SHOWCASE_RESUMES],
 };
 
 let memoryDb: DatabaseSchema | null = null;
@@ -63,6 +71,10 @@ function loadDb(): DatabaseSchema {
         sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
         resumes: Array.isArray(parsed.resumes) ? parsed.resumes : [],
         analyses: Array.isArray(parsed.analyses) ? parsed.analyses : [],
+        showcase:
+          Array.isArray(parsed.showcase) && parsed.showcase.length > 0
+            ? parsed.showcase
+            : [...CURATED_SHOWCASE_RESUMES],
       };
       return memoryDb;
     }
@@ -123,7 +135,10 @@ export const db = {
     return user;
   },
 
-  updateUser(id: string, patch: Partial<Pick<StoredUser, 'name' | 'email' | 'plan' | 'passwordHash'>>): StoredUser | undefined {
+  updateUser(
+    id: string,
+    patch: Partial<Pick<StoredUser, 'name' | 'email' | 'plan' | 'passwordHash'>>
+  ): StoredUser | undefined {
     const store = loadDb();
     const user = store.users.find((u) => u.id === id);
     if (!user) return undefined;
@@ -207,6 +222,17 @@ export const db = {
     const deleted = store.resumes.length < prevLen;
     if (deleted) persistDb();
     return deleted;
+  },
+
+  listShowcase(): ShowcaseResume[] {
+    return [...loadDb().showcase].sort((a, b) => b.atsScore - a.atsScore);
+  },
+
+  addShowcaseResume(entry: ShowcaseResume): ShowcaseResume {
+    const store = loadDb();
+    store.showcase = [entry, ...store.showcase.filter((x) => x.id !== entry.id)];
+    persistDb();
+    return entry;
   },
 
   resetForTests(): void {

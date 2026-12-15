@@ -4,34 +4,24 @@ import Card from '../common/Card';
 
 const faqs = [
   {
-    question: 'What is an ATS and why does it matter?',
+    question: 'How accurate is the Fresher vs. FAANG pass verdict?',
     answer:
-      'An Applicant Tracking System (ATS) is software used by employers to filter resumes before they reach human recruiters. Structuring your sections and keywords cleanly ensures your application is parsed accurately.',
+      'Every score is computed directly from the text extracted from your PDF or DOCX—never random numbers. Fresher mode evaluates projects, skills, and education on a 70%+ pass bar, while FAANG mode enforces an 80%+ bar checking CS fundamentals and Google XYZ impact metrics. Pasting your target Job Description makes keyword matching far more accurate.',
   },
   {
-    question: 'How is my ATS score calculated?',
+    question: 'Where do the Top Resumes Showcase examples come from?',
     answer:
-      'We extract real text from your PDF or DOCX resume and evaluate keyword match against your target role or pasted job description, section structure, formatting length, quantified experience bullets, and education.',
+      'Only from publicly shared open-source developer portfolios (such as public GitHub profiles) and explicit user opt-ins scoring 80%+. Personal phone numbers and private emails are automatically scrubbed, and we never scrape private LinkedIn or Discord profiles.',
   },
   {
-    question: 'What file formats do you support?',
+    question: 'Can I actually fix mistakes and download my improved resume?',
     answer:
-      'We support text-based PDF and DOCX uploads up to 5MB, as well as direct resume text pasting.',
+      'Yes. On the Results page you can click 1-Click Auto-Fix & Edit to load your own parsed resume into any of the 10 templates with passive bullets strengthened, or download the Auto-Fixed PDF / Word (.doc) directly from Results.',
   },
   {
-    question: 'Can I compare my resume against a specific job description?',
+    question: 'Is everything really 100% free?',
     answer:
-      'Yes! Paste any target job description before uploading or analyzing your resume to see matched vs. missing keywords tailored to that posting.',
-  },
-  {
-    question: 'How long does the analysis take?',
-    answer:
-      'Analysis completes within a couple of seconds, giving you immediate scores, weak-bullet highlights, and prioritized recommendations.',
-  },
-  {
-    question: 'Can I delete my uploaded resumes?',
-    answer:
-      'Yes. Your resume history is scoped to your authenticated session and you can delete any entry anytime from the dashboard.',
+      'Yes—ATS scoring, Fresher/FAANG calibration, the 10-template Resume Builder, PDF & Word downloads, the Top Resumes Showcase, and the AI Fix Assistant chat box are all completely free.',
   },
 ];
 
@@ -39,16 +29,16 @@ const FAQ: React.FC = () => {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section id="faq" className="py-20 bg-gray-50">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-16">
-          <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
-            Frequently Asked Questions
+    <section id="faq" className="py-20 bg-[#faf8f5]">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center mb-12">
+          <h2 className="font-editorial text-3xl sm:text-4xl font-bold text-[#142822] mb-3">
+            Honest Answers
           </h2>
-          <p className="text-xl text-gray-600">Everything you need to know about ATSChecker</p>
+          <p className="text-[#4a5953]">How ATSChecker works under the hood</p>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           {faqs.map((faq, index) => {
             const isOpen = openIndex === index;
             return (
@@ -59,9 +49,9 @@ const FAQ: React.FC = () => {
                   aria-expanded={isOpen}
                   className="w-full flex items-center justify-between text-left cursor-pointer"
                 >
-                  <h3 className="text-lg font-semibold text-gray-900 pr-4">{faq.question}</h3>
+                  <h3 className="text-base font-semibold text-[#142822] pr-4">{faq.question}</h3>
                   <ChevronDownIcon
-                    className={`h-5 w-5 text-gray-500 transition-transform duration-200 flex-shrink-0 ${
+                    className={`h-5 w-5 text-[#4a5953] transition-transform duration-200 flex-shrink-0 ${
                       isOpen ? 'rotate-180' : ''
                     }`}
                   />
@@ -73,7 +63,7 @@ const FAQ: React.FC = () => {
                   }`}
                 >
                   <div className="overflow-hidden">
-                    <p className="mt-4 text-gray-600 leading-relaxed">{faq.answer}</p>
+                    <p className="mt-3 text-sm text-[#4a5953] leading-relaxed">{faq.answer}</p>
                   </div>
                 </div>
               </Card>

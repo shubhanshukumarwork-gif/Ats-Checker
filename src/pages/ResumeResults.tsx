@@ -26,6 +26,7 @@ import {
   buildResumeWordDocBlob,
   parseResumeTextToDraft,
 } from '../data/resumeTemplates';
+import { showcaseService } from '../services/showcase';
 import type { ResumeAnalysis } from '../types';
 
 function formatTextReport(analysis: ResumeAnalysis): string {
@@ -82,6 +83,13 @@ const ResumeResults: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [downloadFixedVersion, setDownloadFixedVersion] = useState(true);
+  const [shareLinkedin, setShareLinkedin] = useState('');
+  const [shareGithub, setShareGithub] = useState('');
+  const [shareName, setShareName] = useState('');
+  const [isSharing, setIsSharing] = useState(false);
+  const [shareStatus, setShareStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(
+    null
+  );
 
   useEffect(() => {
     if (!id) {
@@ -147,6 +155,34 @@ const ResumeResults: React.FC = () => {
 
   const handleDownloadResumePdf = () => {
     window.print();
+  };
+
+  const handleShareToShowcase = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!analysis) return;
+    try {
+      setIsSharing(true);
+      setShareStatus(null);
+      await showcaseService.submitToShowcase({
+        resumeId: analysis.resumeId,
+        displayName: shareName.trim() || undefined,
+        headline: analysis.targetRole || 'Software Engineer',
+        linkedinUrl: shareLinkedin.trim() || undefined,
+        githubUrl: shareGithub.trim() || undefined,
+        analysis,
+      });
+      setShareStatus({
+        type: 'success',
+        text: 'Published (with email & phone scrubbed) to the Top Resumes Showcase!',
+      });
+    } catch (err) {
+      setShareStatus({
+        type: 'error',
+        text: (err as Error).message || 'Unable to publish to showcase.',
+      });
+    } finally {
+      setIsSharing(false);
+    }
   };
 
   const handleDownloadReport = () => {
@@ -250,24 +286,24 @@ const ResumeResults: React.FC = () => {
         </div>
 
         {/* Download Actual Scored / Fixed Resume Bar */}
-        <Card className="mb-6 bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
+        <Card className="mb-6 bg-[#e8f3ef] border-[#cde3db]">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <h2 className="text-base font-semibold text-gray-900">
+              <h2 className="text-base font-semibold text-[#142822]">
                 Download Your Actual Resume File
               </h2>
-              <p className="text-xs text-gray-600 mt-0.5">
+              <p className="text-xs text-[#4a5953] mt-0.5">
                 Choose whether to download your original parsed resume or the auto-fixed version
                 with strengthened bullets and missing keywords included.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-lg bg-white p-1 border border-gray-200 text-xs">
+              <div className="inline-flex rounded-xl bg-white p-1 border border-[#d6e4de] text-xs">
                 <button
                   type="button"
                   onClick={() => setDownloadFixedVersion(true)}
-                  className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
-                    downloadFixedVersion ? 'bg-blue-600 text-white' : 'text-gray-600'
+                  className={`px-3 py-1.5 rounded-lg font-medium transition cursor-pointer ${
+                    downloadFixedVersion ? 'bg-[#0f6b56] text-white' : 'text-[#4a5953]'
                   }`}
                 >
                   Auto-Fixed Resume
@@ -275,8 +311,8 @@ const ResumeResults: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setDownloadFixedVersion(false)}
-                  className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
-                    !downloadFixedVersion ? 'bg-blue-600 text-white' : 'text-gray-600'
+                  className={`px-3 py-1.5 rounded-lg font-medium transition cursor-pointer ${
+                    !downloadFixedVersion ? 'bg-[#0f6b56] text-white' : 'text-[#4a5953]'
                   }`}
                 >
                   Original Parsed
@@ -407,11 +443,84 @@ const ResumeResults: React.FC = () => {
         </div>
 
         {/* Suggestions */}
-        <Suggestions
-          suggestions={analysis.suggestions}
-          weakBulletPoints={analysis.weakBulletPoints}
-          onFixInBuilder={openAutoFixBuilder}
-        />
+        <div className="mb-8">
+          <Suggestions
+            suggestions={analysis.suggestions}
+            weakBulletPoints={analysis.weakBulletPoints}
+            onFixInBuilder={openAutoFixBuilder}
+          />
+        </div>
+
+        {/* Opt-In Community Showcase Submission (only unlocked for 80%+ resumes) */}
+        {analysis.scores.overall >= 80 && (
+          <Card className="bg-[#f3efe7]">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="max-w-xl">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#0f6b56]">
+                  80%+ Milestone Unlocked
+                </span>
+                <h3 className="font-editorial text-xl font-bold text-[#142822] mt-1">
+                  Inspire other job seekers in the Top Resumes Showcase
+                </h3>
+                <p className="text-xs sm:text-sm text-[#4a5953] mt-1">
+                  Optionally publish a PII-scrubbed copy (your phone &amp; email are removed
+                  automatically) with your LinkedIn or GitHub profile so learners can see what
+                  works and connect with you.
+                </p>
+              </div>
+
+              <form onSubmit={handleShareToShowcase} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1">
+                <input
+                  type="text"
+                  value={shareName}
+                  onChange={(e) => setShareName(e.target.value)}
+                  placeholder="Display Name"
+                  className="px-3 py-2 rounded-xl bg-white border border-[#d6cfc2] text-sm outline-none focus:border-[#0f6b56]"
+                />
+                <input
+                  type="url"
+                  value={shareLinkedin}
+                  onChange={(e) => setShareLinkedin(e.target.value)}
+                  placeholder="LinkedIn URL (optional)"
+                  className="px-3 py-2 rounded-xl bg-white border border-[#d6cfc2] text-sm outline-none focus:border-[#0f6b56]"
+                />
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    value={shareGithub}
+                    onChange={(e) => setShareGithub(e.target.value)}
+                    placeholder="GitHub URL (opt.)"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-[#d6cfc2] text-sm outline-none focus:border-[#0f6b56]"
+                  />
+                  <Button type="submit" size="sm" isLoading={isSharing}>
+                    Share
+                  </Button>
+                </div>
+              </form>
+            </div>
+            {shareStatus && (
+              <div
+                role="status"
+                className={`mt-4 p-3 rounded-xl text-xs font-medium border ${
+                  shareStatus.type === 'success'
+                    ? 'bg-[#e8f3ef] border-[#cde3db] text-[#0f6b56]'
+                    : 'bg-red-50 border-red-200 text-red-700'
+                }`}
+              >
+                {shareStatus.text}{' '}
+                {shareStatus.type === 'success' && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/showcase')}
+                    className="underline font-bold ml-1 cursor-pointer"
+                  >
+                    View Showcase &rarr;
+                  </button>
+                )}
+              </div>
+            )}
+          </Card>
+        )}
       </div>
 
       {/* Print-Only ATS Resume Sheet (so "Download Resume (PDF)" prints ONLY the clean resume) */}

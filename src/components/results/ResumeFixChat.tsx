@@ -110,7 +110,7 @@ const ResumeFixChat: React.FC<ResumeFixChatProps> = ({
     <Card className="no-print">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-[#0f6b56] flex items-center justify-center">
             <ChatBubbleLeftRightIcon className="h-5 w-5 text-white" />
           </div>
           <div>
@@ -141,7 +141,7 @@ const ResumeFixChat: React.FC<ResumeFixChatProps> = ({
             type="button"
             disabled={isSending}
             onClick={() => void sendQuestion(prompt)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-full transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-[#e8f3ef] text-[#0f6b56] hover:bg-[#d7ebe4] rounded-full transition cursor-pointer disabled:opacity-50"
           >
             <SparklesIcon className="h-3.5 w-3.5" />
             <span>{prompt}</span>
@@ -162,8 +162,8 @@ const ResumeFixChat: React.FC<ResumeFixChatProps> = ({
             <div
               className={`max-w-[85%] rounded-xl px-4 py-2.5 text-sm whitespace-pre-line leading-relaxed ${
                 msg.role === 'user'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-white text-gray-800 border border-gray-200 shadow-xs'
+                  ? 'bg-[#0f6b56] text-white'
+                  : 'bg-white text-[#142822] border border-[#e6e0d4] shadow-xs'
               }`}
             >
               {msg.text}

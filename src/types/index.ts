@@ -80,3 +80,22 @@ export interface ResumeAnalysis {
   passVerdict?: PassVerdict;
   createdAt: string;
 }
+
+export interface ShowcaseResume {
+  id: string;
+  candidateName: string;
+  headline: string;
+  targetRole: string;
+  experienceLevel: ExperienceLevel;
+  companyTier: CompanyTier;
+  atsScore: number;
+  sourceLabel: string;
+  linkedinUrl?: string;
+  githubUrl?: string;
+  portfolioUrl?: string;
+  whyItScoredHigh: string[];
+  standoutKeywords: string[];
+  sampleBullets: string[];
+  redactedResumeText: string;
+  createdAt: string;
+}

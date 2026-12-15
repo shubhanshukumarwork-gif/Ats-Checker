@@ -19,9 +19,9 @@ const KeywordAnalysis: React.FC<KeywordAnalysisProps> = ({ keywords }) => {
             {keywords.matchPercentage}%
           </span>
         </div>
-        <div className="w-full bg-gray-200 rounded-full h-3">
+        <div className="w-full bg-[#efeae0] rounded-full h-3">
           <div
-            className="h-3 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 transition-all duration-500"
+            className="h-3 rounded-full bg-[#0f6b56] transition-all duration-500"
             style={{ width: `${keywords.matchPercentage}%` }}
           />
         </div>
