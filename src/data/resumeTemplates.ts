@@ -44,12 +44,12 @@ export interface ResumeTemplateSpec {
 }
 
 export const DEFAULT_RESUME_DRAFT: ResumeDraft = {
-  fullName: 'Shubhanshu Kumar Arya',
+  fullName: 'Alex Rivera',
   headline: 'Full Stack Software Engineer',
-  email: 'shubhanshu.kumar.work@gmail.com',
-  phone: '+91 7307959612',
-  location: 'Ghaziabad, India',
-  links: 'github.com/shubhanshukumarwork-gif | linkedin.com/in/shubhanshu-kumar-arya',
+  email: 'alex.rivera@example.com',
+  phone: '+1 (555) 014-8920',
+  location: 'Austin, TX',
+  links: 'github.com/alexrivera | linkedin.com/in/alexrivera',
   summary:
     'Computer Science undergraduate building full-stack web applications with React, TypeScript, Node.js, Express, MongoDB, and MySQL. Strong grounding in C++ Data Structures & Algorithms.',
   skills:
@@ -335,12 +335,26 @@ export function parseResumeTextToDraft(
   const emailMatch = text.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i);
   const phoneMatch = text.match(/(\+?\d[\d\s\-()]{7,}\d)/);
   const linkMatches = text.match(/(?:https?:\/\/)?(?:www\.)?(?:github\.com|linkedin\.com)\/[^\s|,;]+/gi) || [];
+  const headerSegments = buckets.header
+    .flatMap((l) => l.split(/\s*[|•]\s*/))
+    .map((part) => part.trim())
+    .filter(Boolean);
 
   const firstLine = buckets.header[0] || rawLines[0] || 'Candidate Name';
   const fullName =
     firstLine.includes('@') || firstLine.length > 60
       ? firstLine.split(/[|•,]/)[0].trim().slice(0, 60) || 'Candidate Name'
       : firstLine;
+
+  const extractedLocation =
+    headerSegments.find(
+      (part) =>
+        /,/.test(part) &&
+        !part.includes('@') &&
+        !/(github\.com|linkedin\.com|https?:\/\/)/i.test(part) &&
+        !/\d{7,}/.test(part) &&
+        part !== fullName
+    )?.slice(0, 60) || '';
 
   const experience = parseEntryBlock(buckets.experience, 'experience') as ResumeExperienceItem[];
   const projects = parseEntryBlock(buckets.projects, 'projects') as ResumeProjectItem[];
@@ -359,9 +373,7 @@ export function parseResumeTextToDraft(
     headline: analysis?.targetRole || 'Software Engineer',
     email: emailMatch ? emailMatch[0] : '',
     phone: phoneMatch ? phoneMatch[0].trim() : '',
-    location:
-      buckets.header.find((l) => /,/.test(l) && !l.includes('@') && l !== fullName)?.slice(0, 60) ||
-      '',
+    location: extractedLocation,
     links: Array.from(new Set(linkMatches)).join(' | ') || (headerText.includes('http') ? '' : ''),
     summary: buckets.summary.join(' '),
     skills:

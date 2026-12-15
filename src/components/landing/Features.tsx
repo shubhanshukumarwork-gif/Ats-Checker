@@ -49,10 +49,14 @@ const Features: React.FC = () => {
   const featuredResumes = CURATED_SHOWCASE_RESUMES.slice(0, 3);
 
   const handleOpenTemplate = async (templateId: string) => {
-    if (!isAuthenticated) {
-      await loginDemo();
+    try {
+      if (!isAuthenticated) {
+        await loginDemo();
+      }
+      navigate(`/dashboard/builder?template=${encodeURIComponent(templateId)}`);
+    } catch {
+      navigate('/login');
     }
-    navigate(`/dashboard/builder?template=${encodeURIComponent(templateId)}`);
   };
 
   return (
@@ -177,7 +181,7 @@ const Features: React.FC = () => {
                       }}
                       className="font-semibold text-[#0f6b56] hover:underline cursor-pointer"
                     >
-                      Overleaf &nearr;
+                      Overleaf ↗
                     </button>
                   </div>
                 </div>

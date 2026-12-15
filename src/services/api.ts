@@ -12,7 +12,7 @@ export class BackendUnavailableError extends Error {
 export const api = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
-  timeout: 15000,
+  timeout: 6000,
 });
 
 let cachedCsrfToken: string | null = null;
@@ -111,9 +111,16 @@ export function isBackendUnavailableError(err: unknown): boolean {
   if (!axiosErr) return false;
   if (!axiosErr.response) return true;
   const status = axiosErr.response.status;
-  const contentType = String(axiosErr.response.headers?.['content-type'] || '');
+  const headers = (axiosErr.response.headers || {}) as Record<string, unknown>;
+  const contentType = String(headers['content-type'] || '');
   if (status === 405) return true;
   if ((status === 404 || status === 200) && contentType.includes('text/html')) {
+    return true;
+  }
+  if (
+    status >= 500 &&
+    (Boolean(headers['x-vercel-error']) || !contentType.includes('application/json'))
+  ) {
     return true;
   }
   return false;

@@ -133,11 +133,16 @@ B.Tech Computer Science 2026`;
     expect(tex).toContain('\\documentclass');
     expect(tex).toContain('\\begin{document}');
     expect(tex).toContain('\\end{document}');
-    expect(tex).toContain('Shubhanshu Kumar Arya');
+    expect(tex).toContain(DEFAULT_RESUME_DRAFT.fullName);
 
     const extracted = extractPlainTextFromLatex(tex);
-    expect(extracted).toContain('Shubhanshu Kumar Arya');
+    expect(extracted).toContain(DEFAULT_RESUME_DRAFT.fullName);
     expect(extracted).toContain('React');
+
+    const pipeHeaderDraft = parseResumeTextToDraft(
+      'Shubhanshu Kumar Arya\nGhaziabad, India | github.com/shubhanshukumarwork-gif | linkedin.com/in/shubhanshu-kumar-arya-81604b288'
+    );
+    expect(pipeHeaderDraft.location).toBe('Ghaziabad, India');
     expect(CURATED_SHOWCASE_RESUMES.length).toBeGreaterThanOrEqual(12);
   });
 });

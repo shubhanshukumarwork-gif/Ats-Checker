@@ -31,6 +31,8 @@ const Hero: React.FC = () => {
       setIsDemoLoading(true);
       await loginDemo();
       navigate('/dashboard');
+    } catch {
+      navigate('/login');
     } finally {
       setIsDemoLoading(false);
     }

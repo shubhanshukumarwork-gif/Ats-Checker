@@ -1,6 +1,5 @@
 import path from 'node:path';
 import JSZip from 'jszip';
-import { extractText } from 'unpdf';
 
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024; // 5MB
 const MAX_DOCX_UNCOMPRESSED_BYTES = 20 * 1024 * 1024; // 20MB zip-bomb cap
@@ -118,6 +117,7 @@ async function extractDocxText(buffer: Buffer): Promise<string> {
 }
 
 async function extractPdfText(buffer: Buffer): Promise<string> {
+  const { extractText } = await import('unpdf');
   const uint8 = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
   const result = await extractText(uint8, { mergePages: true });
   const text = (Array.isArray(result.text) ? result.text.join('\n') : result.text || '').trim();

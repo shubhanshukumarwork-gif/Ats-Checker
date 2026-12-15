@@ -2,7 +2,7 @@ import express, { type Request, type Response } from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { requireCsrf } from './middleware/auth.ts';
 import { createAuthRouter } from './routes/auth.ts';
 import { createResumesRouter } from './routes/resumes.ts';

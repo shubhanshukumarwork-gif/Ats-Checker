@@ -7,7 +7,8 @@
     "dev": "concurrently -k \"tsx watch server/index.ts\" \"vite\"",
     "dev:client": "vite",
     "dev:server": "tsx watch server/index.ts",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && npm run build:api",
+    "build:api": "esbuild server/vercel.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=api/index.mjs",
     "preview": "vite preview",
     "test": "vitest run"
   },
