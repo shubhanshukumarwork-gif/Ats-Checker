@@ -33,6 +33,7 @@ export interface StoredAnalysis extends ResumeAnalysis {
 interface DatabaseSchema {
   users: StoredUser[];
   sessions: StoredSession[];
+  revokedSessions?: string[];
   resumes: StoredResume[];
   analyses: StoredAnalysis[];
   showcase: ShowcaseResume[];
@@ -41,6 +42,7 @@ interface DatabaseSchema {
 const EMPTY_DB: DatabaseSchema = {
   users: [],
   sessions: [],
+  revokedSessions: [],
   resumes: [],
   analyses: [],
   showcase: [...CURATED_SHOWCASE_RESUMES],
@@ -69,6 +71,7 @@ function loadDb(): DatabaseSchema {
       memoryDb = {
         users: Array.isArray(parsed.users) ? parsed.users : [],
         sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+        revokedSessions: Array.isArray(parsed.revokedSessions) ? parsed.revokedSessions : [],
         resumes: Array.isArray(parsed.resumes) ? parsed.resumes : [],
         analyses: Array.isArray(parsed.analyses) ? parsed.analyses : [],
         showcase:
@@ -120,6 +123,31 @@ export const db = {
 
   findUserById(id: string): StoredUser | undefined {
     return loadDb().users.find((u) => u.id === id);
+  },
+
+  ensureUserFromToken(input: {
+    id: string;
+    email: string;
+    name?: string;
+    plan?: 'free' | 'pro' | 'enterprise';
+  }): StoredUser {
+    const store = loadDb();
+    const existing = store.users.find((u) => u.id === input.id);
+    if (existing) return existing;
+
+    const normalizedEmail = (input.email || '').trim().toLowerCase();
+    const fallbackName = input.name?.trim() || normalizedEmail.split('@')[0] || 'Candidate';
+    const user: StoredUser = {
+      id: input.id,
+      name: fallbackName,
+      email: normalizedEmail,
+      plan: input.plan || 'free',
+      passwordHash: '',
+      createdAt: new Date().toISOString(),
+    };
+    store.users.push(user);
+    persistDb();
+    return user;
   },
 
   createUser(input: Omit<StoredUser, 'id' | 'createdAt'>): StoredUser {
@@ -180,7 +208,19 @@ export const db = {
   invalidateSession(sid: string): void {
     const store = loadDb();
     store.sessions = store.sessions.filter((s) => s.sid !== sid);
+    const revoked = store.revokedSessions || [];
+    if (!revoked.includes(sid)) {
+      revoked.push(sid);
+      if (revoked.length > 500) {
+        revoked.splice(0, revoked.length - 500);
+      }
+      store.revokedSessions = revoked;
+    }
     persistDb();
+  },
+
+  isSessionRevoked(sid: string): boolean {
+    return Boolean(loadDb().revokedSessions?.includes(sid));
   },
 
   listResumesForUser(userId: string): Resume[] {

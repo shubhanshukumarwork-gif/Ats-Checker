@@ -93,7 +93,7 @@ function base64UrlEncode(input) {
 function base64UrlDecode(input) {
   return Buffer.from(input, "base64url").toString("utf-8");
 }
-function signSessionToken(userId, sessionId, email) {
+function signSessionToken(userId, sessionId, email, name, plan) {
   const now = Math.floor(Date.now() / 1e3);
   const exp = now + Math.floor(SESSION_TTL_MS / 1e3);
   const header = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
@@ -102,6 +102,8 @@ function signSessionToken(userId, sessionId, email) {
       sub: userId,
       sid: sessionId,
       email,
+      ...name ? { name } : {},
+      ...plan ? { plan } : {},
       iat: now,
       exp
     })
@@ -665,6 +667,7 @@ B.E. in Computer Science | 2019 - 2023`,
 var EMPTY_DB = {
   users: [],
   sessions: [],
+  revokedSessions: [],
   resumes: [],
   analyses: [],
   showcase: [...CURATED_SHOWCASE_RESUMES]
@@ -689,6 +692,7 @@ function loadDb() {
       memoryDb = {
         users: Array.isArray(parsed.users) ? parsed.users : [],
         sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+        revokedSessions: Array.isArray(parsed.revokedSessions) ? parsed.revokedSessions : [],
         resumes: Array.isArray(parsed.resumes) ? parsed.resumes : [],
         analyses: Array.isArray(parsed.analyses) ? parsed.analyses : [],
         showcase: Array.isArray(parsed.showcase) && parsed.showcase.length > 0 ? parsed.showcase : [...CURATED_SHOWCASE_RESUMES]
@@ -729,6 +733,24 @@ var db = {
   },
   findUserById(id) {
     return loadDb().users.find((u) => u.id === id);
+  },
+  ensureUserFromToken(input) {
+    const store = loadDb();
+    const existing = store.users.find((u) => u.id === input.id);
+    if (existing) return existing;
+    const normalizedEmail = (input.email || "").trim().toLowerCase();
+    const fallbackName = input.name?.trim() || normalizedEmail.split("@")[0] || "Candidate";
+    const user = {
+      id: input.id,
+      name: fallbackName,
+      email: normalizedEmail,
+      plan: input.plan || "free",
+      passwordHash: "",
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    store.users.push(user);
+    persistDb();
+    return user;
   },
   createUser(input) {
     const store = loadDb();
@@ -780,7 +802,18 @@ var db = {
   invalidateSession(sid) {
     const store = loadDb();
     store.sessions = store.sessions.filter((s) => s.sid !== sid);
+    const revoked = store.revokedSessions || [];
+    if (!revoked.includes(sid)) {
+      revoked.push(sid);
+      if (revoked.length > 500) {
+        revoked.splice(0, revoked.length - 500);
+      }
+      store.revokedSessions = revoked;
+    }
     persistDb();
+  },
+  isSessionRevoked(sid) {
+    return Boolean(loadDb().revokedSessions?.includes(sid));
   },
   listResumesForUser(userId) {
     return loadDb().resumes.filter((r) => r.userId === userId).sort((a, b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime()).map(({ userId: _uid, ...rest }) => rest);
@@ -904,17 +937,31 @@ function requireAuth(req, res, next) {
     res.status(401).json({ error: "Session expired or invalid." });
     return;
   }
-  const activeSession = db.findValidSession(payload.sid, payload.sub);
-  if (!activeSession) {
+  if (db.isSessionRevoked(payload.sid)) {
     clearSessionCookie(req, res);
     res.status(401).json({ error: "Session has been invalidated." });
     return;
   }
-  const user = db.findUserById(payload.sub);
-  if (!user) {
-    clearSessionCookie(req, res);
-    res.status(401).json({ error: "User account not found." });
-    return;
+  let user = db.findUserById(payload.sub);
+  if (!process.env.VERCEL) {
+    const activeSession = db.findValidSession(payload.sid, payload.sub);
+    if (!activeSession) {
+      clearSessionCookie(req, res);
+      res.status(401).json({ error: "Session has been invalidated." });
+      return;
+    }
+    if (!user) {
+      clearSessionCookie(req, res);
+      res.status(401).json({ error: "User account not found." });
+      return;
+    }
+  } else if (!user) {
+    user = db.ensureUserFromToken({
+      id: payload.sub,
+      email: payload.email,
+      name: payload.name,
+      plan: payload.plan
+    });
   }
   req.user = sanitizeUser(user);
   req.sessionId = payload.sid;
@@ -1568,9 +1615,9 @@ ATSChecker - Resume Optimizer
 
 EDUCATION
 B.Tech in Computer Science | KIET Group of Institutions | 2023 - May 2027`;
-function createAuthenticatedSession(req, res, userId, email) {
-  const session = db.createSession(userId, Date.now() + getSessionTtlMs());
-  const token = signSessionToken(userId, session.sid, email);
+function createAuthenticatedSession(req, res, user) {
+  const session = db.createSession(user.id, Date.now() + getSessionTtlMs());
+  const token = signSessionToken(user.id, session.sid, user.email, user.name, user.plan);
   setSessionCookie(req, res, token);
 }
 function createAuthRouter() {
@@ -1609,7 +1656,7 @@ function createAuthRouter() {
         plan: "free",
         passwordHash
       });
-      createAuthenticatedSession(req, res, user.id, user.email);
+      createAuthenticatedSession(req, res, user);
       res.status(201).json({ user: sanitizeUser(user) });
     } catch (err) {
       console.error("[auth/signup] error:", err.message);
@@ -1629,7 +1676,7 @@ function createAuthRouter() {
         res.status(401).json({ error: "Invalid email or password." });
         return;
       }
-      createAuthenticatedSession(req, res, user.id, user.email);
+      createAuthenticatedSession(req, res, user);
       res.json({ user: sanitizeUser(user) });
     } catch (err) {
       console.error("[auth/login] error:", err.message);
@@ -1673,7 +1720,7 @@ function createAuthRouter() {
           { ...analysis, userId: demoUser.id }
         );
       }
-      createAuthenticatedSession(req, res, demoUser.id, demoUser.email);
+      createAuthenticatedSession(req, res, demoUser);
       res.json({ user: sanitizeUser(demoUser) });
     } catch (err) {
       console.error("[auth/demo] error:", err.message);
@@ -1735,6 +1782,16 @@ function createAuthRouter() {
       res.status(404).json({ error: "User not found." });
       return;
     }
+    if (req.sessionId) {
+      const refreshedToken = signSessionToken(
+        updated.id,
+        req.sessionId,
+        updated.email,
+        updated.name,
+        updated.plan
+      );
+      setSessionCookie(req, res, refreshedToken);
+    }
     res.json({ user: sanitizeUser(updated) });
   });
   router.post("/change-password", requireAuth, async (req, res) => {
@@ -1757,7 +1814,7 @@ function createAuthRouter() {
       const passwordHash = await hashPassword(newPassword);
       db.updateUser(user.id, { passwordHash });
       db.invalidateUserSessions(user.id);
-      createAuthenticatedSession(req, res, user.id, user.email);
+      createAuthenticatedSession(req, res, user);
       res.json({ ok: true });
     } catch (err) {
       console.error("[auth/change-password] error:", err.message);

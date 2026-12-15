@@ -134,8 +134,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await api.post('/auth/logout');
     } catch {
-      localFallbackService.logout();
+      // Clear local state regardless of network status
     } finally {
+      localFallbackService.logout();
       setUser(null);
       window.location.href = '/login';
     }

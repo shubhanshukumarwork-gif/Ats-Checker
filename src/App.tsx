@@ -123,6 +123,10 @@ const AppRoutes: React.FC = () => {
           }
         />
         <Route
+          path="/dashboard/history"
+          element={<Navigate to="/dashboard/analytics" replace />}
+        />
+        <Route
           path="/results/:id"
           element={
             <ProtectedRoute>

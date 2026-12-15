@@ -35,7 +35,7 @@ function formatLatexLink(rawLink: string): string {
 export function generateLatexFromDraft(
   draft: ResumeDraft,
   template: ResumeTemplateSpec,
-  checkerUrl = 'https://ats-resume-checker-front-c77ea.web.app/dashboard'
+  checkerUrl = 'https://ats-checker-web.vercel.app/'
 ): string {
   const accentRgb = hexToRgbTuple(template.accentColor);
   const isSans = template.fontStyle !== 'serif';

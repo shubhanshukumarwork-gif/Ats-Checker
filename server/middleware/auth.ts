@@ -106,18 +106,34 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
     return;
   }
 
-  const activeSession = db.findValidSession(payload.sid, payload.sub);
-  if (!activeSession) {
+  if (db.isSessionRevoked(payload.sid)) {
     clearSessionCookie(req, res);
     res.status(401).json({ error: 'Session has been invalidated.' });
     return;
   }
 
-  const user = db.findUserById(payload.sub);
-  if (!user) {
-    clearSessionCookie(req, res);
-    res.status(401).json({ error: 'User account not found.' });
-    return;
+  let user = db.findUserById(payload.sub);
+
+  if (!process.env.VERCEL) {
+    const activeSession = db.findValidSession(payload.sid, payload.sub);
+    if (!activeSession) {
+      clearSessionCookie(req, res);
+      res.status(401).json({ error: 'Session has been invalidated.' });
+      return;
+    }
+    if (!user) {
+      clearSessionCookie(req, res);
+      res.status(401).json({ error: 'User account not found.' });
+      return;
+    }
+  } else if (!user) {
+    // Rehydrate ephemeral serverless container state from the HMAC-verified session token
+    user = db.ensureUserFromToken({
+      id: payload.sub,
+      email: payload.email,
+      name: payload.name,
+      plan: payload.plan,
+    });
   }
 
   req.user = sanitizeUser(user);

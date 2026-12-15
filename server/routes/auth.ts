@@ -44,9 +44,13 @@ ATSChecker - Resume Optimizer
 EDUCATION
 B.Tech in Computer Science | KIET Group of Institutions | 2023 - May 2027`;
 
-function createAuthenticatedSession(req: Request, res: Response, userId: string, email: string): void {
-  const session = db.createSession(userId, Date.now() + getSessionTtlMs());
-  const token = signSessionToken(userId, session.sid, email);
+function createAuthenticatedSession(
+  req: Request,
+  res: Response,
+  user: { id: string; email: string; name: string; plan: 'free' | 'pro' | 'enterprise' }
+): void {
+  const session = db.createSession(user.id, Date.now() + getSessionTtlMs());
+  const token = signSessionToken(user.id, session.sid, user.email, user.name, user.plan);
   setSessionCookie(req, res, token);
 }
 
@@ -101,7 +105,7 @@ export function createAuthRouter(): Router {
         passwordHash,
       });
 
-      createAuthenticatedSession(req, res, user.id, user.email);
+      createAuthenticatedSession(req, res, user);
       res.status(201).json({ user: sanitizeUser(user) });
     } catch (err) {
       console.error('[auth/signup] error:', (err as Error).message);
@@ -125,7 +129,7 @@ export function createAuthRouter(): Router {
         return;
       }
 
-      createAuthenticatedSession(req, res, user.id, user.email);
+      createAuthenticatedSession(req, res, user);
       res.json({ user: sanitizeUser(user) });
     } catch (err) {
       console.error('[auth/login] error:', (err as Error).message);
@@ -172,7 +176,7 @@ export function createAuthRouter(): Router {
         );
       }
 
-      createAuthenticatedSession(req, res, demoUser.id, demoUser.email);
+      createAuthenticatedSession(req, res, demoUser);
       res.json({ user: sanitizeUser(demoUser) });
     } catch (err) {
       console.error('[auth/demo] error:', (err as Error).message);
@@ -251,6 +255,17 @@ export function createAuthRouter(): Router {
       return;
     }
 
+    if (req.sessionId) {
+      const refreshedToken = signSessionToken(
+        updated.id,
+        req.sessionId,
+        updated.email,
+        updated.name,
+        updated.plan
+      );
+      setSessionCookie(req, res, refreshedToken);
+    }
+
     res.json({ user: sanitizeUser(updated) });
   });
 
@@ -283,7 +298,7 @@ export function createAuthRouter(): Router {
 
       // Invalidate all existing sessions and issue a fresh one
       db.invalidateUserSessions(user.id);
-      createAuthenticatedSession(req, res, user.id, user.email);
+      createAuthenticatedSession(req, res, user);
       res.json({ ok: true });
     } catch (err) {
       console.error('[auth/change-password] error:', (err as Error).message);

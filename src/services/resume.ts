@@ -31,6 +31,7 @@ export const resumeService = {
         '/resumes/upload',
         formData
       );
+      localFallbackService.cacheRemoteResult(response.data.resume, response.data.analysis);
       return response.data;
     } catch (err) {
       if (isBackendUnavailableError(err)) {
@@ -57,6 +58,7 @@ export const resumeService = {
           companyTier: options?.companyTier,
         }
       );
+      localFallbackService.cacheRemoteResult(response.data.resume, response.data.analysis);
       return response.data;
     } catch (err) {
       if (isBackendUnavailableError(err)) {
@@ -69,7 +71,7 @@ export const resumeService = {
   getResumes: async (): Promise<Resume[]> => {
     try {
       const response = await api.get<Resume[]>('/resumes');
-      return response.data;
+      return localFallbackService.mergeRemoteResumes(response.data);
     } catch (err) {
       if (isBackendUnavailableError(err)) {
         return localFallbackService.getResumes();
@@ -81,11 +83,14 @@ export const resumeService = {
   getResumeAnalysis: async (resumeId: string): Promise<ResumeAnalysis> => {
     try {
       const response = await api.get<ResumeAnalysis>(`/resumes/${resumeId}/analysis`);
+      localFallbackService.cacheRemoteAnalysis(response.data);
       return response.data;
     } catch (err) {
       if (isBackendUnavailableError(err)) {
         return localFallbackService.getAnalysis(resumeId);
       }
+      const cached = localFallbackService.getCachedAnalysisOrNull(resumeId);
+      if (cached) return cached;
       throw new Error(extractApiError(err, 'Resume analysis not found.'));
     }
   },
@@ -93,6 +98,7 @@ export const resumeService = {
   deleteResume: async (resumeId: string): Promise<void> => {
     try {
       await api.delete(`/resumes/${resumeId}`);
+      localFallbackService.deleteResume(resumeId);
     } catch (err) {
       if (isBackendUnavailableError(err)) {
         localFallbackService.deleteResume(resumeId);
@@ -117,7 +123,7 @@ export const resumeService = {
       );
       return response.data;
     } catch (err) {
-      if (isBackendUnavailableError(err)) {
+      if (isBackendUnavailableError(err) || params.analysis) {
         return localFallbackService.chat(params.question, params.analysis);
       }
       throw new Error(extractApiError(err, 'Unable to reach resume assistant.'));

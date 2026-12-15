@@ -19,6 +19,7 @@ const SESSION_USER_KEY = 'ats_browser_profile';
 const SESSION_RESUMES_KEY = 'ats_browser_resumes';
 const SESSION_ANALYSES_KEY = 'ats_browser_analyses';
 const SESSION_SHOWCASE_KEY = 'ats_browser_showcase';
+const SESSION_DELETED_IDS_KEY = 'ats_browser_deleted_resumes';
 
 export interface LocalAnalysisOptions {
   jobDescription?: string;
@@ -164,6 +165,7 @@ B.Tech in Computer Science - KIET Group of Institutions (2023 - 2027)`;
       sessionStorage.removeItem(SESSION_USER_KEY);
       sessionStorage.removeItem(SESSION_RESUMES_KEY);
       sessionStorage.removeItem(SESSION_ANALYSES_KEY);
+      sessionStorage.removeItem(SESSION_DELETED_IDS_KEY);
     }
   },
   updateProfile(patch: Partial<Pick<User, 'name' | 'email' | 'plan'>>): User {
@@ -215,13 +217,52 @@ B.Tech in Computer Science - KIET Group of Institutions (2023 - 2027)`;
 
     return { resume, analysis };
   },
-  getAnalysis(id: string): ResumeAnalysis {
+  cacheRemoteResult(resume: Resume, analysis: ResumeAnalysis): void {
+    const deleted = new Set(readSessionJson<string[]>(SESSION_DELETED_IDS_KEY, []));
+    deleted.delete(resume.id);
+    writeSessionJson(SESSION_DELETED_IDS_KEY, Array.from(deleted));
+
+    const existing = this.getResumes().filter((r) => r.id !== resume.id);
+    writeSessionJson(SESSION_RESUMES_KEY, [resume, ...existing]);
+
     const analyses = readSessionJson<Record<string, ResumeAnalysis>>(SESSION_ANALYSES_KEY, {});
-    const found = analyses[id];
+    analyses[resume.id] = analysis;
+    writeSessionJson(SESSION_ANALYSES_KEY, analyses);
+  },
+  cacheRemoteAnalysis(analysis: ResumeAnalysis): void {
+    const analyses = readSessionJson<Record<string, ResumeAnalysis>>(SESSION_ANALYSES_KEY, {});
+    analyses[analysis.resumeId] = analysis;
+    writeSessionJson(SESSION_ANALYSES_KEY, analyses);
+  },
+  mergeRemoteResumes(remoteResumes: Resume[]): Resume[] {
+    const deleted = new Set(readSessionJson<string[]>(SESSION_DELETED_IDS_KEY, []));
+    const mergedMap = new Map<string, Resume>();
+    for (const r of remoteResumes) {
+      if (!deleted.has(r.id)) mergedMap.set(r.id, r);
+    }
+    for (const cached of this.getResumes()) {
+      if (!deleted.has(cached.id) && !mergedMap.has(cached.id)) {
+        mergedMap.set(cached.id, cached);
+      }
+    }
+    return Array.from(mergedMap.values()).sort(
+      (a, b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime()
+    );
+  },
+  getCachedAnalysisOrNull(id: string): ResumeAnalysis | null {
+    const analyses = readSessionJson<Record<string, ResumeAnalysis>>(SESSION_ANALYSES_KEY, {});
+    return analyses[id] || null;
+  },
+  getAnalysis(id: string): ResumeAnalysis {
+    const found = this.getCachedAnalysisOrNull(id);
     if (!found) throw new Error('Resume analysis not found.');
     return found;
   },
   deleteResume(id: string): void {
+    const deleted = new Set(readSessionJson<string[]>(SESSION_DELETED_IDS_KEY, []));
+    deleted.add(id);
+    writeSessionJson(SESSION_DELETED_IDS_KEY, Array.from(deleted));
+
     const resumes = this.getResumes().filter((r) => r.id !== id);
     writeSessionJson(SESSION_RESUMES_KEY, resumes);
 

@@ -53,7 +53,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
             </div>
 
             {/* Desktop Workspace Navigation Pills */}
-            <nav className="hidden md:flex items-center gap-1 bg-[#f3efe7] p-1 rounded-xl border border-[#e6e0d4]">
+            <nav className="hidden md:flex items-center gap-1 bg-[#f3efe7] p-1 rounded-xl border border-[#e6e0d4] overflow-x-auto">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isActive =
@@ -64,7 +64,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                   <Link
                     key={item.path}
                     to={item.path}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition ${
+                    className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs lg:text-sm font-medium whitespace-nowrap shrink-0 transition ${
                       isActive
                         ? 'bg-white text-[#142822] shadow-xs'
                         : 'text-[#4a5953] hover:text-[#142822]'
@@ -85,6 +85,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={handleLogout}
+                aria-label="Sign out"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#4a5953] hover:text-red-700 hover:bg-red-50 transition cursor-pointer"
               >
                 <ArrowRightOnRectangleIcon className="h-4 w-4" />

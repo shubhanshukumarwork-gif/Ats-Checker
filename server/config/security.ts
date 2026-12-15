@@ -6,6 +6,8 @@ export interface SessionTokenPayload {
   sub: string;
   sid: string;
   email: string;
+  name?: string;
+  plan?: 'free' | 'pro' | 'enterprise';
   iat: number;
   exp: number;
 }
@@ -124,7 +126,13 @@ function base64UrlDecode(input: string): string {
 /**
  * Issues a hardcoded HS256 JWT with explicit iat and exp claims.
  */
-export function signSessionToken(userId: string, sessionId: string, email: string): string {
+export function signSessionToken(
+  userId: string,
+  sessionId: string,
+  email: string,
+  name?: string,
+  plan?: 'free' | 'pro' | 'enterprise'
+): string {
   const now = Math.floor(Date.now() / 1000);
   const exp = now + Math.floor(SESSION_TTL_MS / 1000);
   const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
@@ -133,6 +141,8 @@ export function signSessionToken(userId: string, sessionId: string, email: strin
       sub: userId,
       sid: sessionId,
       email,
+      ...(name ? { name } : {}),
+      ...(plan ? { plan } : {}),
       iat: now,
       exp,
     } satisfies SessionTokenPayload)
