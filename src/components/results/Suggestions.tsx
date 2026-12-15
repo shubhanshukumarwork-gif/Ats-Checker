@@ -3,16 +3,23 @@ import {
   ExclamationTriangleIcon,
   LightBulbIcon,
   InformationCircleIcon,
+  WrenchScrewdriverIcon,
 } from '@heroicons/react/24/outline';
 import Card from '../common/Card';
+import Button from '../common/Button';
 import type { Suggestion } from '../../types';
 
 interface SuggestionsProps {
   suggestions: Suggestion[];
   weakBulletPoints?: string[];
+  onFixInBuilder?: () => void;
 }
 
-const Suggestions: React.FC<SuggestionsProps> = ({ suggestions, weakBulletPoints = [] }) => {
+const Suggestions: React.FC<SuggestionsProps> = ({
+  suggestions,
+  weakBulletPoints = [],
+  onFixInBuilder,
+}) => {
   const getPriorityIcon = (priority: string) => {
     switch (priority) {
       case 'high':
@@ -42,7 +49,16 @@ const Suggestions: React.FC<SuggestionsProps> = ({ suggestions, weakBulletPoints
   return (
     <div className="space-y-6">
       <Card>
-        <h3 className="text-xl font-semibold text-gray-900 mb-6">Prioritized Suggestions</h3>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <h3 className="text-xl font-semibold text-gray-900">Prioritized Suggestions</h3>
+          {onFixInBuilder && (
+            <Button size="sm" onClick={onFixInBuilder}>
+              <WrenchScrewdriverIcon className="h-4 w-4 mr-1.5" />
+              Auto-Fix All &amp; Edit
+            </Button>
+          )}
+        </div>
+
         <div className="space-y-4">
           {suggestions.map((suggestion) => (
             <div
@@ -63,8 +79,19 @@ const Suggestions: React.FC<SuggestionsProps> = ({ suggestions, weakBulletPoints
                     </span>
                   </div>
                   <p className="text-sm text-gray-600 mb-2">{suggestion.description}</p>
-                  <div className="text-xs text-gray-500">
-                    Category: <span className="font-medium">{suggestion.category}</span>
+                  <div className="flex items-center justify-between text-xs text-gray-500">
+                    <span>
+                      Category: <span className="font-medium">{suggestion.category}</span>
+                    </span>
+                    {onFixInBuilder && suggestion.priority !== 'low' && (
+                      <button
+                        type="button"
+                        onClick={onFixInBuilder}
+                        className="text-blue-600 hover:text-blue-700 font-semibold cursor-pointer"
+                      >
+                        Fix in Builder &rarr;
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -75,9 +102,16 @@ const Suggestions: React.FC<SuggestionsProps> = ({ suggestions, weakBulletPoints
 
       {weakBulletPoints.length > 0 && (
         <Card>
-          <h3 className="text-xl font-semibold text-gray-900 mb-6">
-            Weak Bullet Points to Improve
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <h3 className="text-xl font-semibold text-gray-900">
+              Weak Bullet Points to Improve
+            </h3>
+            {onFixInBuilder && (
+              <Button size="sm" variant="outline" onClick={onFixInBuilder}>
+                Rewrite Bullets in Builder
+              </Button>
+            )}
+          </div>
           <div className="space-y-3">
             {weakBulletPoints.map((bullet, index) => (
               <div
@@ -86,7 +120,7 @@ const Suggestions: React.FC<SuggestionsProps> = ({ suggestions, weakBulletPoints
               >
                 <div className="flex items-start space-x-3">
                   <ExclamationTriangleIcon className="h-5 w-5 text-orange-500 mt-0.5 flex-shrink-0" />
-                  <div>
+                  <div className="flex-1">
                     <p className="text-sm text-gray-800 mb-2">{bullet}</p>
                     <p className="text-xs text-gray-600">
                       <strong>Tip:</strong> Rewrite starting with a strong action verb and include

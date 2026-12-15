@@ -565,6 +565,7 @@ export function runDeterministicAtsAnalysis(params: {
     summary: `Evaluated for ${experienceLevel} (${companyTier === 'faang' ? 'FAANG / Big Tech' : 'Standard'}) • ${wordCount} words across ${sectionsDetected.length} sections • Matched ${found.length}/${targetKeywords.length} keywords.`,
     wordCount,
     sectionsDetected,
+    extractedText: resumeText.slice(0, 25000),
     extractedTextSnippet: resumeText.slice(0, 2500),
     scores: {
       overall: overallScore,

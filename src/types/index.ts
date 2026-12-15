@@ -71,6 +71,7 @@ export interface ResumeAnalysis {
   summary?: string;
   wordCount?: number;
   sectionsDetected?: string[];
+  extractedText?: string;
   extractedTextSnippet?: string;
   scores: ATSScore;
   keywords: KeywordAnalysis;

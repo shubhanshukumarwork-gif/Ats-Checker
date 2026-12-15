@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ChatBubbleLeftRightIcon,
   PaperAirplaneIcon,
   SparklesIcon,
+  WrenchScrewdriverIcon,
 } from '@heroicons/react/24/outline';
 import Card from '../common/Card';
 import Button from '../common/Button';
@@ -19,6 +20,8 @@ interface ChatMessage {
 interface ResumeFixChatProps {
   resumeId?: string;
   analysis?: ResumeAnalysis | null;
+  onApplyAutoFix?: () => void;
+  applyButtonLabel?: string;
 }
 
 const QUICK_PROMPTS = [
@@ -28,18 +31,33 @@ const QUICK_PROMPTS = [
   'Write an ATS-friendly summary for this role',
 ];
 
-const ResumeFixChat: React.FC<ResumeFixChatProps> = ({ resumeId, analysis }) => {
+const ResumeFixChat: React.FC<ResumeFixChatProps> = ({
+  resumeId,
+  analysis,
+  onApplyAutoFix,
+  applyButtonLabel = 'Apply Auto-Fixes to Resume',
+}) => {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'assistant',
       text: analysis
-        ? `Hi! I reviewed ${analysis.fileName || 'your resume'} (${analysis.scores.overall}% overall). Ask me to rewrite weak bullets, place missing keywords, or boost your score—100% free.`
+        ? `Hi! I reviewed ${analysis.fileName || 'your resume'} (${analysis.scores.overall}% overall). Ask me to rewrite weak bullets, place missing keywords, or click "${applyButtonLabel}" to fix detected issues automatically.`
         : 'Hi! I am your free ATS Resume Fix Assistant. Ask me how to fix weak bullets, calibrate for Fresher or FAANG roles, or place missing keywords.',
     },
   ]);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: 'smooth',
+    });
+  }, [messages.length, isSending]);
 
   const sendQuestion = async (questionText: string) => {
     const trimmed = questionText.trim();
@@ -98,13 +116,21 @@ const ResumeFixChat: React.FC<ResumeFixChatProps> = ({ resumeId, analysis }) => 
           <div>
             <h3 className="text-lg font-semibold text-gray-900">AI Resume Fix Assistant</h3>
             <p className="text-xs text-gray-500">
-              Instant mistake fixes & bullet rewrites grounded in your analysis
+              Auto-scrolls to every fix • 100% free bullet rewrites &amp; keyword help
             </p>
           </div>
         </div>
-        <span className="px-2.5 py-1 bg-green-100 text-green-800 rounded-full text-xs font-semibold">
-          100% Free
-        </span>
+        <div className="flex items-center gap-2">
+          {onApplyAutoFix && (
+            <Button size="sm" variant="outline" onClick={onApplyAutoFix}>
+              <WrenchScrewdriverIcon className="h-4 w-4 mr-1.5" />
+              {applyButtonLabel}
+            </Button>
+          )}
+          <span className="px-2.5 py-1 bg-green-100 text-green-800 rounded-full text-xs font-semibold">
+            100% Free
+          </span>
+        </div>
       </div>
 
       {/* Quick Fix Prompts */}
@@ -124,7 +150,10 @@ const ResumeFixChat: React.FC<ResumeFixChatProps> = ({ resumeId, analysis }) => 
       </div>
 
       {/* Messages */}
-      <div className="space-y-3 max-h-80 overflow-y-auto p-3 bg-gray-50 rounded-xl border border-gray-200 mb-4">
+      <div
+        ref={messagesContainerRef}
+        className="space-y-3 max-h-80 overflow-y-auto p-3 bg-gray-50 rounded-xl border border-gray-200 mb-4"
+      >
         {messages.map((msg) => (
           <div
             key={msg.id}

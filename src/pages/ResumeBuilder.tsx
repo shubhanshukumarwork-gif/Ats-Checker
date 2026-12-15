@@ -8,6 +8,8 @@ import {
   PlusIcon,
   TrashIcon,
   CheckBadgeIcon,
+  WrenchScrewdriverIcon,
+  CheckCircleIcon,
 } from '@heroicons/react/24/outline';
 import DashboardLayout from '../components/dashboard/DashboardLayout';
 import Card from '../components/common/Card';
@@ -16,6 +18,9 @@ import ResumeFixChat from '../components/results/ResumeFixChat';
 import {
   DEFAULT_RESUME_DRAFT,
   TOP_10_RESUME_TEMPLATES,
+  applyAutoFixesToDraft,
+  buildResumeWordDocBlob,
+  parseResumeTextToDraft,
   resumeDraftToPlainText,
   type ResumeDraft,
   type ResumeTemplateSpec,
@@ -57,24 +62,31 @@ const BLANK_DRAFT: ResumeDraft = {
 const ResumeBuilder: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const incomingAnalysis = (location.state as { fromAnalysis?: ResumeAnalysis } | null)?.fromAnalysis;
+  const routeState = location.state as {
+    fromAnalysis?: ResumeAnalysis;
+    autoFix?: boolean;
+  } | null;
+  const incomingAnalysis = routeState?.fromAnalysis;
+
+  const initialSetup = useMemo(() => {
+    if (!incomingAnalysis) {
+      return { draft: DEFAULT_RESUME_DRAFT, fixes: [] as string[] };
+    }
+    const rawText =
+      incomingAnalysis.extractedText || incomingAnalysis.extractedTextSnippet || '';
+    const parsed = parseResumeTextToDraft(rawText, incomingAnalysis);
+    if (routeState?.autoFix) {
+      const { fixedDraft, appliedFixes } = applyAutoFixesToDraft(parsed, incomingAnalysis);
+      return { draft: fixedDraft, fixes: appliedFixes };
+    }
+    return { draft: parsed, fixes: [] as string[] };
+  }, [incomingAnalysis, routeState?.autoFix]);
 
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
     TOP_10_RESUME_TEMPLATES[0].id
   );
-  const [draft, setDraft] = useState<ResumeDraft>(() => {
-    if (incomingAnalysis?.extractedTextSnippet) {
-      return {
-        ...DEFAULT_RESUME_DRAFT,
-        summary: incomingAnalysis.summary || DEFAULT_RESUME_DRAFT.summary,
-        skills: incomingAnalysis.keywords.found.length
-          ? `Matched Skills: ${incomingAnalysis.keywords.found.join(', ')}\nTarget Additions: ${incomingAnalysis.keywords.missing.slice(0, 5).join(', ')}`
-          : DEFAULT_RESUME_DRAFT.skills,
-      };
-    }
-    return DEFAULT_RESUME_DRAFT;
-  });
-
+  const [draft, setDraft] = useState<ResumeDraft>(initialSetup.draft);
+  const [appliedFixes, setAppliedFixes] = useState<string[]>(initialSetup.fixes);
   const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>(
     incomingAnalysis?.experienceLevel || 'fresher'
   );
@@ -109,13 +121,22 @@ const ResumeBuilder: React.FC = () => {
   const handleSelectTemplate = (template: ResumeTemplateSpec) => {
     setSelectedTemplateId(template.id);
     setExperienceLevel(template.recommendedLevel);
-    if (template.starterDraft && Object.keys(template.starterDraft).length > 0) {
+    if (!incomingAnalysis && template.starterDraft && Object.keys(template.starterDraft).length > 0) {
       setDraft((prev) => ({
         ...prev,
         headline: template.starterDraft.headline ?? prev.headline,
         skills: template.starterDraft.skills ?? prev.skills,
       }));
     }
+  };
+
+  const handleApplyAutoFix = () => {
+    const { fixedDraft, appliedFixes: fixes } = applyAutoFixesToDraft(
+      draft,
+      incomingAnalysis || liveAnalysis
+    );
+    setDraft(fixedDraft);
+    setAppliedFixes(fixes);
   };
 
   const handleRunFullCheck = async () => {
@@ -141,6 +162,18 @@ const ResumeBuilder: React.FC = () => {
     } finally {
       setIsRunningCheck(false);
     }
+  };
+
+  const handleDownloadWord = () => {
+    const blob = buildResumeWordDocBlob(draft, selectedTemplate);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${(draft.fullName || 'resume').replace(/\s+/g, '_')}-ats.doc`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   };
 
   const handleDownloadTxt = () => {
@@ -293,7 +326,7 @@ const ResumeBuilder: React.FC = () => {
               style={headingStyle}
               className="text-xs font-bold uppercase tracking-wider border-b pb-0.5 mb-1.5"
             >
-              Certifications & Achievements
+              Certifications &amp; Achievements
             </h3>
             <p className="text-xs text-gray-800 whitespace-pre-line">{draft.certifications}</p>
           </section>
@@ -314,30 +347,30 @@ const ResumeBuilder: React.FC = () => {
               </span>
             </div>
             <p className="text-sm text-gray-600">
-              Choose from 10 top global ATS-tested templates, edit live, check your score, and
-              export a clean PDF.
+              {incomingAnalysis
+                ? `Loaded your parsed resume (${incomingAnalysis.fileName || 'uploaded file'}). Edit or auto-fix any issue and download your updated PDF/Word file.`
+                : 'Choose from 10 top global ATS-tested templates, edit live, auto-fix issues, and export a clean PDF or Word file.'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setDraft(BLANK_DRAFT)}
-            >
+            <Button size="sm" variant="outline" onClick={handleApplyAutoFix}>
+              <WrenchScrewdriverIcon className="h-4 w-4 mr-1.5" />
+              Auto-Fix Issues
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => { setDraft(BLANK_DRAFT); setAppliedFixes([]); }}>
               <DocumentPlusIcon className="h-4 w-4 mr-1.5" />
               Start Blank
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setDraft(DEFAULT_RESUME_DRAFT)}
-            >
+            <Button size="sm" variant="outline" onClick={() => { setDraft(DEFAULT_RESUME_DRAFT); setAppliedFixes([]); }}>
               Load Sample
             </Button>
-            <Button size="sm" variant="outline" onClick={handleDownloadTxt}>
+            <Button size="sm" variant="outline" onClick={handleDownloadWord}>
               <ArrowDownTrayIcon className="h-4 w-4 mr-1.5" />
-              Export TXT
+              Word (.doc)
+            </Button>
+            <Button size="sm" variant="outline" onClick={handleDownloadTxt}>
+              TXT
             </Button>
             <Button size="sm" variant="outline" onClick={() => window.print()}>
               <PrinterIcon className="h-4 w-4 mr-1.5" />
@@ -345,10 +378,24 @@ const ResumeBuilder: React.FC = () => {
             </Button>
             <Button size="sm" isLoading={isRunningCheck} onClick={handleRunFullCheck}>
               <SparklesIcon className="h-4 w-4 mr-1.5" />
-              Save & Full Check
+              Re-Score Resume
             </Button>
           </div>
         </div>
+
+        {appliedFixes.length > 0 && (
+          <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-xl no-print">
+            <div className="flex items-center gap-2 text-sm font-semibold text-green-900 mb-1.5">
+              <CheckCircleIcon className="h-5 w-5 text-green-600" />
+              <span>Auto-Fixes Applied (Review any [X%] placeholders before downloading)</span>
+            </div>
+            <ul className="list-disc pl-6 text-xs text-green-800 space-y-1">
+              {appliedFixes.map((fix) => (
+                <li key={fix}>{fix}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {error && (
           <div
@@ -367,7 +414,8 @@ const ResumeBuilder: React.FC = () => {
                 Top 10 Global ATS Templates
               </h2>
               <p className="text-xs text-gray-600">
-                Single-column, machine-parseable layouts modeled after top university & tech platforms.
+                Single-column, machine-parseable layouts modeled after top university &amp; tech
+                platforms.
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs">
@@ -430,7 +478,7 @@ const ResumeBuilder: React.FC = () => {
           <div className="xl:col-span-6 space-y-4 no-print">
             <Card>
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-gray-900">1. Contact & Headline</h3>
+                <h3 className="text-lg font-semibold text-gray-900">1. Contact &amp; Headline</h3>
                 <span
                   className={`px-3 py-1 rounded-full text-xs font-bold ${
                     liveAnalysis.scores.overall >= 80
@@ -692,7 +740,7 @@ const ResumeBuilder: React.FC = () => {
 
             <Card>
               <h3 className="text-lg font-semibold text-gray-900 mb-3">
-                4. Skills, Education & Certifications
+                4. Skills, Education &amp; Certifications
               </h3>
               <div className="space-y-3">
                 <div>
@@ -717,7 +765,7 @@ const ResumeBuilder: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">
-                    Certifications & Achievements
+                    Certifications &amp; Achievements
                   </label>
                   <textarea
                     rows={2}
@@ -730,7 +778,11 @@ const ResumeBuilder: React.FC = () => {
             </Card>
 
             {/* Free Live Fix Coach inside Builder */}
-            <ResumeFixChat analysis={liveAnalysis} />
+            <ResumeFixChat
+              analysis={liveAnalysis}
+              onApplyAutoFix={handleApplyAutoFix}
+              applyButtonLabel="Auto-Fix Draft Now"
+            />
           </div>
 
           {/* Live Print-Ready Preview Sheet */}

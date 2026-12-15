@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   DocumentTextIcon,
@@ -10,7 +10,7 @@ import {
   PrinterIcon,
   CheckCircleIcon,
   ExclamationCircleIcon,
-  Squares2X2Icon,
+  WrenchScrewdriverIcon,
 } from '@heroicons/react/24/outline';
 import DashboardLayout from '../components/dashboard/DashboardLayout';
 import ScoreChart from '../components/results/ScoreChart';
@@ -21,6 +21,11 @@ import ResumeFixChat from '../components/results/ResumeFixChat';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import { resumeService } from '../services/resume';
+import {
+  applyAutoFixesToDraft,
+  buildResumeWordDocBlob,
+  parseResumeTextToDraft,
+} from '../data/resumeTemplates';
 import type { ResumeAnalysis } from '../types';
 
 function formatTextReport(analysis: ResumeAnalysis): string {
@@ -76,6 +81,7 @@ const ResumeResults: React.FC = () => {
   const [analysis, setAnalysis] = useState<ResumeAnalysis | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [downloadFixedVersion, setDownloadFixedVersion] = useState(true);
 
   useEffect(() => {
     if (!id) {
@@ -102,6 +108,46 @@ const ResumeResults: React.FC = () => {
       active = false;
     };
   }, [id]);
+
+  const parsedDraft = useMemo(() => {
+    if (!analysis) return null;
+    const rawText = analysis.extractedText || analysis.extractedTextSnippet || '';
+    return parseResumeTextToDraft(rawText, analysis);
+  }, [analysis]);
+
+  const fixedResult = useMemo(() => {
+    if (!parsedDraft || !analysis) return null;
+    return applyAutoFixesToDraft(parsedDraft, analysis);
+  }, [parsedDraft, analysis]);
+
+  const activeDownloadDraft = downloadFixedVersion
+    ? fixedResult?.fixedDraft || parsedDraft
+    : parsedDraft;
+
+  const openAutoFixBuilder = () => {
+    if (!analysis) return;
+    navigate('/dashboard/builder', {
+      state: { fromAnalysis: analysis, autoFix: true },
+    });
+  };
+
+  const handleDownloadResumeDoc = () => {
+    if (!activeDownloadDraft || !analysis) return;
+    const blob = buildResumeWordDocBlob(activeDownloadDraft);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const safeName = (analysis.fileName || 'resume').replace(/\.[^.]+$/, '');
+    link.href = url;
+    link.download = `${safeName}${downloadFixedVersion ? '-ats-fixed' : '-scored'}.doc`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadResumePdf = () => {
+    window.print();
+  };
 
   const handleDownloadReport = () => {
     if (!analysis) return;
@@ -149,9 +195,10 @@ const ResumeResults: React.FC = () => {
 
   return (
     <DashboardLayout>
-      <div>
+      {/* Interactive Results Dashboard (hidden when printing the Resume PDF) */}
+      <div className="no-print">
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-2">
               <h1 className="text-3xl font-bold text-gray-900">Resume Analysis</h1>
@@ -180,28 +227,72 @@ const ResumeResults: React.FC = () => {
               {analysis.wordCount ? ` • ${analysis.wordCount} words` : ''}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2 no-print">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => navigate('/dashboard')}>
               Dashboard
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate('/dashboard/builder', { state: { fromAnalysis: analysis } })}
-            >
-              <Squares2X2Icon className="h-4 w-4 mr-1.5" />
-              Fix in Builder
+            <Button size="sm" onClick={openAutoFixBuilder}>
+              <WrenchScrewdriverIcon className="h-4 w-4 mr-1.5" />
+              1-Click Auto-Fix &amp; Edit
             </Button>
-            <Button variant="outline" size="sm" onClick={() => window.print()}>
+            <Button variant="outline" size="sm" onClick={handleDownloadResumePdf}>
               <PrinterIcon className="h-4 w-4 mr-1.5" />
-              Print / PDF
+              Download Resume (PDF)
             </Button>
-            <Button size="sm" onClick={handleDownloadReport}>
+            <Button variant="outline" size="sm" onClick={handleDownloadResumeDoc}>
               <ArrowDownTrayIcon className="h-4 w-4 mr-1.5" />
-              Download Report
+              Download Resume (.doc)
+            </Button>
+            <Button variant="ghost" size="sm" onClick={handleDownloadReport}>
+              Audit Report (.txt)
             </Button>
           </div>
         </div>
+
+        {/* Download Actual Scored / Fixed Resume Bar */}
+        <Card className="mb-6 bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-base font-semibold text-gray-900">
+                Download Your Actual Resume File
+              </h2>
+              <p className="text-xs text-gray-600 mt-0.5">
+                Choose whether to download your original parsed resume or the auto-fixed version
+                with strengthened bullets and missing keywords included.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg bg-white p-1 border border-gray-200 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setDownloadFixedVersion(true)}
+                  className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
+                    downloadFixedVersion ? 'bg-blue-600 text-white' : 'text-gray-600'
+                  }`}
+                >
+                  Auto-Fixed Resume
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDownloadFixedVersion(false)}
+                  className={`px-3 py-1.5 rounded-md font-medium transition cursor-pointer ${
+                    !downloadFixedVersion ? 'bg-blue-600 text-white' : 'text-gray-600'
+                  }`}
+                >
+                  Original Parsed
+                </button>
+              </div>
+              <Button size="sm" onClick={handleDownloadResumePdf}>
+                <PrinterIcon className="h-4 w-4 mr-1" />
+                Save PDF
+              </Button>
+              <Button size="sm" variant="outline" onClick={handleDownloadResumeDoc}>
+                <ArrowDownTrayIcon className="h-4 w-4 mr-1" />
+                Word (.doc)
+              </Button>
+            </div>
+          </div>
+        </Card>
 
         {/* Pass / Shortlist Verdict */}
         {verdict && (
@@ -214,12 +305,9 @@ const ResumeResults: React.FC = () => {
                 <h2 className="text-2xl font-bold">{verdict.label}</h2>
                 <p className="text-sm mt-1 opacity-90">{verdict.summary}</p>
               </div>
-              <Button
-                size="sm"
-                className="no-print flex-shrink-0"
-                onClick={() => navigate('/dashboard/builder', { state: { fromAnalysis: analysis } })}
-              >
-                Rebuild in Top 10 Templates
+              <Button size="sm" className="flex-shrink-0" onClick={openAutoFixBuilder}>
+                <WrenchScrewdriverIcon className="h-4 w-4 mr-1.5" />
+                Auto-Fix &amp; Edit Resume
               </Button>
             </div>
 
@@ -305,7 +393,12 @@ const ResumeResults: React.FC = () => {
 
         {/* Free AI Resume Fix Assistant */}
         <div className="mb-8">
-          <ResumeFixChat resumeId={analysis.resumeId} analysis={analysis} />
+          <ResumeFixChat
+            resumeId={analysis.resumeId}
+            analysis={analysis}
+            onApplyAutoFix={openAutoFixBuilder}
+            applyButtonLabel="1-Click Auto-Fix in Builder"
+          />
         </div>
 
         {/* Keyword Analysis */}
@@ -317,8 +410,131 @@ const ResumeResults: React.FC = () => {
         <Suggestions
           suggestions={analysis.suggestions}
           weakBulletPoints={analysis.weakBulletPoints}
+          onFixInBuilder={openAutoFixBuilder}
         />
       </div>
+
+      {/* Print-Only ATS Resume Sheet (so "Download Resume (PDF)" prints ONLY the clean resume) */}
+      {activeDownloadDraft && (
+        <div className="hidden print:block bg-white p-6 font-serif text-gray-900">
+          <header className="text-center border-b-2 border-gray-900 pb-3 mb-4">
+            <h1 className="text-2xl font-bold">{activeDownloadDraft.fullName}</h1>
+            {activeDownloadDraft.headline && (
+              <p className="text-xs font-semibold text-gray-700 mt-0.5">
+                {activeDownloadDraft.headline}
+              </p>
+            )}
+            <p className="text-xs text-gray-600 mt-1">
+              {[
+                activeDownloadDraft.location,
+                activeDownloadDraft.phone,
+                activeDownloadDraft.email,
+                activeDownloadDraft.links,
+              ]
+                .filter(Boolean)
+                .join('  |  ')}
+            </p>
+          </header>
+
+          {activeDownloadDraft.summary.trim() && (
+            <section className="mb-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider border-b border-gray-900 pb-0.5 mb-1.5">
+                Summary
+              </h2>
+              <p className="text-xs leading-relaxed">{activeDownloadDraft.summary}</p>
+            </section>
+          )}
+
+          {activeDownloadDraft.skills.trim() && (
+            <section className="mb-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider border-b border-gray-900 pb-0.5 mb-1.5">
+                Technical Skills
+              </h2>
+              <p className="text-xs whitespace-pre-line leading-relaxed">
+                {activeDownloadDraft.skills}
+              </p>
+            </section>
+          )}
+
+          {activeDownloadDraft.experience.length > 0 && (
+            <section className="mb-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider border-b border-gray-900 pb-0.5 mb-2">
+                Experience
+              </h2>
+              <div className="space-y-2.5">
+                {activeDownloadDraft.experience.map((exp, idx) => (
+                  <div key={idx}>
+                    <div className="flex justify-between text-xs font-semibold">
+                      <span>
+                        {exp.role}
+                        {exp.company ? ` — ${exp.company}` : ''}
+                      </span>
+                      <span className="font-normal text-gray-600">{exp.period}</span>
+                    </div>
+                    <ul className="list-disc pl-4 space-y-0.5 mt-1">
+                      {exp.bullets
+                        .filter((b) => b.trim())
+                        .map((b, bIdx) => (
+                          <li key={bIdx} className="text-xs leading-snug">
+                            {b}
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {activeDownloadDraft.projects.length > 0 && (
+            <section className="mb-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider border-b border-gray-900 pb-0.5 mb-2">
+                Projects
+              </h2>
+              <div className="space-y-2.5">
+                {activeDownloadDraft.projects.map((proj, idx) => (
+                  <div key={idx}>
+                    <div className="flex justify-between text-xs font-semibold">
+                      <span>
+                        {proj.name}
+                        {proj.tech ? ` | ${proj.tech}` : ''}
+                      </span>
+                      <span className="font-normal text-gray-600">{proj.link}</span>
+                    </div>
+                    <ul className="list-disc pl-4 space-y-0.5 mt-1">
+                      {proj.bullets
+                        .filter((b) => b.trim())
+                        .map((b, bIdx) => (
+                          <li key={bIdx} className="text-xs leading-snug">
+                            {b}
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {activeDownloadDraft.education.trim() && (
+            <section className="mb-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider border-b border-gray-900 pb-0.5 mb-1.5">
+                Education
+              </h2>
+              <p className="text-xs whitespace-pre-line">{activeDownloadDraft.education}</p>
+            </section>
+          )}
+
+          {activeDownloadDraft.certifications.trim() && (
+            <section>
+              <h2 className="text-xs font-bold uppercase tracking-wider border-b border-gray-900 pb-0.5 mb-1.5">
+                Certifications
+              </h2>
+              <p className="text-xs whitespace-pre-line">{activeDownloadDraft.certifications}</p>
+            </section>
+          )}
+        </div>
+      )}
     </DashboardLayout>
   );
 };

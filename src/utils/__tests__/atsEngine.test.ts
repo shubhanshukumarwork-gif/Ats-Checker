@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { generateResumeFixReply, runDeterministicAtsAnalysis } from '../atsEngine.ts';
-import { TOP_10_RESUME_TEMPLATES } from '../../data/resumeTemplates.ts';
+import {
+  TOP_10_RESUME_TEMPLATES,
+  applyAutoFixesToDraft,
+  parseResumeTextToDraft,
+  resumeDraftToPlainText,
+} from '../../data/resumeTemplates.ts';
 
 describe('runDeterministicAtsAnalysis & templates', () => {
   it('scores a strong targeted resume higher than a sparse resume', () => {
@@ -71,5 +76,44 @@ B.S. Computer Science 2022`,
     expect(TOP_10_RESUME_TEMPLATES).toHaveLength(10);
     const uniqueIds = new Set(TOP_10_RESUME_TEMPLATES.map((t) => t.id));
     expect(uniqueIds.size).toBe(10);
+  });
+
+  it('parses user resume text into structured draft and auto-fixes weak bullets and missing keywords', () => {
+    const rawResume = `Priya Sharma
+priya@example.com | +91 9811122233 | github.com/priyasharma
+EXPERIENCE
+Backend Intern | Acme Corp | Jun 2025 - Aug 2025
+- Worked on building backend routes
+SKILLS
+Node.js, Express
+EDUCATION
+B.Tech Computer Science 2026`;
+
+    const analysis = runDeterministicAtsAnalysis({
+      resumeId: 'r-priya',
+      fileName: 'Priya_Resume.pdf',
+      resumeText: rawResume,
+      targetRole: 'Backend Developer',
+      experienceLevel: 'fresher',
+    });
+
+    const parsed = parseResumeTextToDraft(rawResume, analysis);
+    expect(parsed.fullName).toBe('Priya Sharma');
+    expect(parsed.email).toBe('priya@example.com');
+    expect(parsed.experience[0].role).toBe('Backend Intern');
+
+    const { fixedDraft, appliedFixes } = applyAutoFixesToDraft(parsed, analysis);
+    expect(appliedFixes.length).toBeGreaterThan(0);
+    expect(fixedDraft.summary.length).toBeGreaterThan(20);
+    expect(fixedDraft.experience[0].bullets[0]).toMatch(/^Engineered and shipped/i);
+
+    const reScored = runDeterministicAtsAnalysis({
+      resumeId: 'r-priya-fixed',
+      fileName: 'Priya_Resume_Fixed.txt',
+      resumeText: resumeDraftToPlainText(fixedDraft),
+      targetRole: 'Backend Developer',
+      experienceLevel: 'fresher',
+    });
+    expect(reScored.scores.overall).toBeGreaterThanOrEqual(analysis.scores.overall);
   });
 });
