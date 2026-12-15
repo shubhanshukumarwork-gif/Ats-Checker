@@ -17,6 +17,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { showcaseService } from '../services/showcase';
 import { TOP_10_RESUME_TEMPLATES, parseResumeTextToDraft } from '../data/resumeTemplates';
 import { generateLatexFromDraft } from '../utils/latexGenerator';
+import { openInOverleaf } from '../utils/overleaf';
 import type { ResumeAnalysis, ShowcaseResume } from '../types';
 
 const PAGE_BATCH_SIZE = 4;
@@ -431,21 +432,18 @@ const Showcase: React.FC = () => {
                   </div>
 
                   <div className="flex flex-wrap gap-2">
-                    <form
-                      action="https://www.overleaf.com/docs"
-                      method="post"
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        openInOverleaf(
+                          activeItemLatex,
+                          `${activeItem.candidateName} - ${activeTemplate.name}`
+                        )
+                      }
                     >
-                      <input
-                        type="hidden"
-                        name="encoded_snip"
-                        value={encodeURIComponent(activeItemLatex)}
-                      />
-                      <Button type="submit" size="sm" variant="outline">
-                        Open in Overleaf
-                      </Button>
-                    </form>
+                      Open in Overleaf
+                    </Button>
 
                     <Button size="sm" onClick={() => void handleUseInBuilder(activeItem)}>
                       <Squares2X2Icon className="h-4 w-4 mr-1.5" />

@@ -35,6 +35,7 @@ import {
   extractPlainTextFromLatex,
   generateLatexFromDraft,
 } from '../utils/latexGenerator';
+import { openInOverleaf } from '../utils/overleaf';
 import { runDeterministicAtsAnalysis } from '../utils/atsEngine';
 import { resumeService } from '../services/resume';
 import type { CompanyTier, ExperienceLevel, ResumeAnalysis } from '../types';
@@ -287,23 +288,15 @@ const ResumeBuilder: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <form
-              action="https://www.overleaf.com/docs"
-              method="post"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-block"
+            <Button
+              size="sm"
+              onClick={() =>
+                openInOverleaf(activeLatexSource, `ATSChecker - ${selectedTemplate.name}`)
+              }
             >
-              <input
-                type="hidden"
-                name="encoded_snip"
-                value={encodeURIComponent(activeLatexSource)}
-              />
-              <Button type="submit" size="sm">
-                <ArrowTopRightOnSquareIcon className="h-4 w-4 mr-1.5" />
-                Open in Overleaf
-              </Button>
-            </form>
+              <ArrowTopRightOnSquareIcon className="h-4 w-4 mr-1.5" />
+              Open in Overleaf
+            </Button>
 
             <Button size="sm" variant="outline" onClick={handleApplyAutoFix}>
               <WrenchScrewdriverIcon className="h-4 w-4 mr-1.5" />

@@ -21,8 +21,16 @@ function hexToRgbTuple(hex: string): string {
   return `${r}, ${g}, ${b}`;
 }
 
+function formatLatexLink(rawLink: string): string {
+  const trimmed = rawLink.trim();
+  if (!trimmed) return '';
+  const href = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  const label = trimmed.replace(/^https?:\/\/(www\.)?/i, '').slice(0, 34);
+  return `\\href{${href}}{\\underline{${escapeLatex(label)}${trimmed.length > 34 ? '...' : ''}}}`;
+}
+
 /**
- * Generates clean, Overleaf-compilable LaTeX (.tex) source from a ResumeDraft & TemplateSpec.
+ * Generates clean, Overleaf-compilable LaTeX (.tex) source tailored to each template's layout.
  */
 export function generateLatexFromDraft(
   draft: ResumeDraft,
@@ -33,6 +41,10 @@ export function generateLatexFromDraft(
   const isSans = template.fontStyle !== 'serif';
   const headerAlignBegin = template.headerAlign === 'center' ? '\\begin{center}' : '\\begin{flushleft}';
   const headerAlignEnd = template.headerAlign === 'center' ? '\\end{center}' : '\\end{flushleft}';
+
+  // Sans fonts (Helvetica) don't have true small-caps in standard TeXLive, which caused glyph bugs with \&
+  const sectionHeadingFont = isSans ? '\\bfseries\\large' : '\\scshape\\large';
+  const showHeaderBand = template.id === 'modern-ats-safe';
 
   const contactItems = [draft.location, draft.phone, draft.email, draft.links]
     .filter((x) => x && x.trim())
@@ -93,7 +105,8 @@ export function generateLatexFromDraft(
             const heading = `\\textbf{${escapeLatex(proj.name || 'Project')}}${
               proj.tech ? ` $|$ \\emph{${escapeLatex(proj.tech)}}` : ''
             }`;
-            return `  \\resumeProjectHeading\n    {${heading}}{${escapeLatex(proj.link)}}\n  \\resumeItemListStart\n${bullets}\n  \\resumeItemListEnd`;
+            const formattedLink = proj.link ? formatLatexLink(proj.link) : '';
+            return `  \\resumeProjectHeading\n    {${heading}}{${formattedLink}}\n  \\resumeItemListStart\n${bullets}\n  \\resumeItemListEnd`;
           })
           .join('\n');
         return `\\section{Projects}\n\\resumeSubHeadingListStart\n${items}\n\\resumeSubHeadingListEnd\n`;
@@ -101,7 +114,7 @@ export function generateLatexFromDraft(
 
       case 'certifications':
         if (!draft.certifications.trim()) return '';
-        return `\\section{Certifications \\& Achievements}\n\\small{${escapeLatex(draft.certifications.trim()).replace(/\n/g, ' \\\\ ')}}\n`;
+        return `\\section{Certifications and Achievements}\n\\small{${escapeLatex(draft.certifications.trim()).replace(/\n/g, ' \\\\ ')}}\n`;
     }
   };
 
@@ -109,6 +122,20 @@ export function generateLatexFromDraft(
     .map(renderLatexSection)
     .filter(Boolean)
     .join('\n');
+
+  const headerBlock = showHeaderBand
+    ? `\\noindent\\colorbox{AccentColor!10}{\\parbox{\\dimexpr\\textwidth-2\\fboxsep\\relax}{
+  \\vspace{4pt}
+  ${headerAlignBegin}
+    {\\Huge \\textbf{\\color{AccentColor}${escapeLatex(draft.fullName || 'Your Name')}}} \\\\[4pt]
+    ${draft.headline ? `{\\small \\textbf{${escapeLatex(draft.headline)}}} \\\\[3pt]\n    ` : ''}\\footnotesize ${contactItems}
+  ${headerAlignEnd}
+  \\vspace{2pt}
+}}`
+    : `${headerAlignBegin}
+  {\\Huge \\textbf{${escapeLatex(draft.fullName || 'Your Name')}}} \\\\[4pt]
+  ${draft.headline ? `{\\small \\color{AccentColor} \\textbf{${escapeLatex(draft.headline)}}} \\\\[3pt]\n  ` : ''}\\footnotesize ${contactItems}
+${headerAlignEnd}`;
 
   return `%---------------------------------------------------------
 % ATSChecker Studio — ${template.name} (${template.platform})
@@ -124,7 +151,7 @@ export function generateLatexFromDraft(
 \\usepackage{enumitem}
 \\usepackage[hidelinks]{hyperref}
 \\usepackage[T1]{fontenc}
-${isSans ? '\\usepackage[sfdefault]{inter}\n' : ''}\\input{glyphtounicode}
+${isSans ? '\\usepackage{helvet}\n\\renewcommand{\\familydefault}{\\sfdefault}\n' : ''}\\input{glyphtounicode}
 \\pdfgentounicode=1
 
 \\definecolor{AccentColor}{RGB}{${accentRgb}}
@@ -140,7 +167,7 @@ ${isSans ? '\\usepackage[sfdefault]{inter}\n' : ''}\\input{glyphtounicode}
 \\setlength{\\tabcolsep}{0in}
 
 \\titleformat{\\section}{
-  \\vspace{-5pt}\\scshape\\raggedright\\large\\color{AccentColor}
+  \\vspace{-5pt}${sectionHeadingFont}\\raggedright\\color{AccentColor}
 }{}{0em}{}[\\color{AccentColor}\\titlerule \\vspace{-4pt}]
 
 \\newcommand{\\resumeItem}[1]{\\item\\small{#1 \\vspace{-2pt}}}
@@ -153,8 +180,8 @@ ${isSans ? '\\usepackage[sfdefault]{inter}\n' : ''}\\input{glyphtounicode}
 }
 \\newcommand{\\resumeProjectHeading}[2]{
   \\vspace{-2pt}\\item
-    \\begin{tabular*}{0.99\\textwidth}[t]{l@{\\extracolsep{\\fill}}r}
-      \\small#1 & \\small #2 \\\\
+    \\begin{tabular*}{0.99\\textwidth}[t]{p{0.76\\textwidth}@{\\extracolsep{\\fill}}r}
+      \\small\\raggedright #1 & \\small #2 \\\\
     \\end{tabular*}\\vspace{-5pt}
 }
 \\newcommand{\\resumeSubHeadingListStart}{\\begin{itemize}[leftmargin=0.0in, label={}]}
@@ -164,10 +191,7 @@ ${isSans ? '\\usepackage[sfdefault]{inter}\n' : ''}\\input{glyphtounicode}
 
 \\begin{document}
 
-${headerAlignBegin}
-  {\\Huge \\textbf{${escapeLatex(draft.fullName || 'Your Name')}}} \\\\[4pt]
-  ${draft.headline ? `{\\small \\color{AccentColor} \\textbf{${escapeLatex(draft.headline)}}} \\\\[3pt]\n  ` : ''}\\footnotesize ${contactItems}
-${headerAlignEnd}
+${headerBlock}
 \\vspace{-6pt}
 
 ${bodySections}

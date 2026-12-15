@@ -15,6 +15,8 @@ import {
   TOP_10_RESUME_TEMPLATES,
   parseResumeTextToDraft,
 } from '../../data/resumeTemplates';
+import { generateLatexFromDraft } from '../../utils/latexGenerator';
+import { openInOverleaf } from '../../utils/overleaf';
 import { useAuth } from '../../contexts/AuthContext';
 
 const steps = [
@@ -132,18 +134,20 @@ const Features: React.FC = () => {
                 skills: tpl.starterDraft.skills || DEFAULT_RESUME_DRAFT.skills,
               };
               return (
-                <button
+                <div
                   key={tpl.id}
-                  type="button"
-                  onClick={() => void handleOpenTemplate(tpl.id)}
-                  className="group text-left bg-white rounded-2xl border border-[#e6e0d4] p-3 hover:border-[#0f6b56] hover:-translate-y-1 hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between"
+                  className="group bg-white rounded-2xl border border-[#e6e0d4] p-3 hover:border-[#0f6b56] hover:-translate-y-1 hover:shadow-lg transition-all duration-200 flex flex-col justify-between"
                 >
-                  <div>
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenTemplate(tpl.id)}
+                    className="text-left w-full cursor-pointer"
+                  >
                     <div className="relative mb-3 rounded-xl bg-[#f3efe7] p-2 overflow-hidden border border-[#e6e0d4]">
                       <ResumePaperPreview draft={previewDraft} template={tpl} compact />
                       <div className="absolute inset-0 bg-[#142822]/70 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
                         <span className="px-3.5 py-1.5 rounded-xl bg-[#0f6b56] text-white text-xs font-semibold shadow">
-                          Use This Template &rarr;
+                          Edit in Studio &rarr;
                         </span>
                       </div>
                     </div>
@@ -154,9 +158,29 @@ const Features: React.FC = () => {
                     <div className="text-sm font-bold text-[#142822] leading-snug mb-1">
                       {tpl.name}
                     </div>
+                    <div className="text-[11px] text-[#4a5953] mb-2">{tpl.bestFor}</div>
+                  </button>
+
+                  <div className="pt-2 border-t border-[#efeae0] flex items-center justify-between gap-2 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenTemplate(tpl.id)}
+                      className="font-semibold text-[#142822] hover:text-[#0f6b56] cursor-pointer"
+                    >
+                      Edit Here &rarr;
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const tex = generateLatexFromDraft(previewDraft, tpl);
+                        openInOverleaf(tex, `ATSChecker - ${tpl.name}`);
+                      }}
+                      className="font-semibold text-[#0f6b56] hover:underline cursor-pointer"
+                    >
+                      Overleaf &nearr;
+                    </button>
                   </div>
-                  <div className="text-[11px] text-[#4a5953]">{tpl.bestFor}</div>
-                </button>
+                </div>
               );
             })}
           </div>
