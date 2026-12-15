@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   TrophyIcon,
@@ -13,7 +13,26 @@ import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import { useAuth } from '../contexts/AuthContext';
 import { showcaseService } from '../services/showcase';
+import { TOP_10_RESUME_TEMPLATES, parseResumeTextToDraft } from '../data/resumeTemplates';
+import { generateLatexFromDraft } from '../utils/latexGenerator';
 import type { ResumeAnalysis, ShowcaseResume } from '../types';
+
+const PAGE_BATCH_SIZE = 4;
+
+const RESUME_CRAFT_GUIDE = [
+  {
+    heading: 'Why Single-Column LaTeX Beats Fancy Graphics',
+    copy: 'Enterprise ATS parsers read PDFs left-to-right, top-to-bottom. Multi-column sidebars, skill progress bars, and icons frequently scramble text extraction. Every template in our studio uses clean single-column hierarchy.',
+  },
+  {
+    heading: 'The Google XYZ Formula for Experience & Projects',
+    copy: 'Replace passive duties ("Worked on backend routes") with concrete impact: "Accomplished [X] as measured by [Y metric], by doing [Z technology]". Even campus projects become standout when you report latency, users, or test coverage.',
+  },
+  {
+    heading: 'Tailoring Keywords Without Stuffing',
+    copy: 'Match exact terminology from your target job description inside your Technical Skills categories and weave top tools into 1–2 project bullets so both automated filters and human engineering managers see real context.',
+  },
+];
 
 const Showcase: React.FC = () => {
   const { isAuthenticated, loginDemo } = useAuth();
@@ -24,6 +43,7 @@ const Showcase: React.FC = () => {
   const [roleFilter, setRoleFilter] = useState('all');
   const [levelFilter, setLevelFilter] = useState('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(PAGE_BATCH_SIZE);
 
   // Public GitHub importer state
   const [ghUsername, setGhUsername] = useState('');
@@ -33,6 +53,8 @@ const Showcase: React.FC = () => {
   const [importStatus, setImportStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
+
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -65,10 +87,42 @@ const Showcase: React.FC = () => {
     });
   }, [items, roleFilter, levelFilter]);
 
+  useEffect(() => {
+    setVisibleCount(PAGE_BATCH_SIZE);
+  }, [roleFilter, levelFilter]);
+
+  // Infinite scroll observer to progressively load reference cards
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || visibleCount >= filtered.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(filtered.length, prev + PAGE_BATCH_SIZE));
+        }
+      },
+      { rootMargin: '120px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [filtered.length, visibleCount]);
+
+  const visibleItems = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount]
+  );
+
   const activeItem = useMemo(
     () => filtered.find((i) => i.id === selectedId) || filtered[0] || null,
     [filtered, selectedId]
   );
+
+  const activeItemLatex = useMemo(() => {
+    if (!activeItem) return '';
+    const parsedDraft = parseResumeTextToDraft(activeItem.redactedResumeText);
+    return generateLatexFromDraft(parsedDraft, TOP_10_RESUME_TEMPLATES[0]);
+  }, [activeItem]);
 
   const handleUseInBuilder = async (entry: ShowcaseResume) => {
     if (!isAuthenticated) {
@@ -122,7 +176,7 @@ const Showcase: React.FC = () => {
       setGhLinkedin('');
       setImportStatus({
         type: 'success',
-        text: `Imported ${created.candidateName} (${created.atsScore}% ATS) into the Top Resumes Showcase!`,
+        text: `Imported ${created.candidateName} (${created.atsScore}% ATS) into the Reference Showcase!`,
       });
     } catch (err) {
       setImportStatus({
@@ -141,15 +195,15 @@ const Showcase: React.FC = () => {
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#c26d1f] mb-2">
             <TrophyIcon className="h-4 w-4" />
-            <span>Top Resumes Showcase</span>
+            <span>Reference Library ({filtered.length} Verified Examples)</span>
           </div>
           <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-[#142822]">
-            Study resumes that score 85%+ and actually pass.
+            Study real high-scoring resumes &amp; open them in Overleaf.
           </h1>
           <p className="text-[#4a5953] mt-2 max-w-3xl text-sm sm:text-base">
-            Every resume here is either from an open-source portfolio or an explicit opt-in
-            submission scoring 80%+. Private contact info is scrubbed while public LinkedIn &amp;
-            GitHub links stay intact so you can learn and connect.
+            Browse PII-scrubbed, open-source &amp; opt-in resumes across engineering, data, DevOps,
+            product, security, and mobile roles. Connect via public LinkedIn/GitHub links or launch
+            any layout directly in Overleaf to build yours.
           </p>
         </div>
         <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#e8f3ef] text-[#0f6b56] text-xs font-medium border border-[#cde3db] flex-shrink-0">
@@ -166,9 +220,13 @@ const Showcase: React.FC = () => {
             {[
               { id: 'all', label: 'All Roles' },
               { id: 'full stack', label: 'Full Stack' },
-              { id: 'backend', label: 'Backend' },
-              { id: 'frontend', label: 'Frontend' },
+              { id: 'backend', label: 'Backend / Systems' },
+              { id: 'frontend', label: 'Frontend / QA' },
               { id: 'data', label: 'Data / ML' },
+              { id: 'devops', label: 'DevOps' },
+              { id: 'product', label: 'Product' },
+              { id: 'mobile', label: 'Mobile' },
+              { id: 'security', label: 'Security' },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -211,7 +269,7 @@ const Showcase: React.FC = () => {
         </div>
       </Card>
 
-      {/* Split Gallery + Detail Reader */}
+      {/* Split Infinite Gallery + Detail Reader */}
       {isLoading ? (
         <div className="py-16 flex justify-center">
           <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#0f6b56]" />
@@ -222,9 +280,9 @@ const Showcase: React.FC = () => {
         </Card>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* List */}
+          {/* Infinite Scrollable Reference List */}
           <div className="lg:col-span-5 space-y-3">
-            {filtered.map((item) => {
+            {visibleItems.map((item) => {
               const selected = activeItem?.id === item.id;
               return (
                 <button
@@ -261,11 +319,25 @@ const Showcase: React.FC = () => {
                 </button>
               );
             })}
+
+            {visibleCount < filtered.length && (
+              <div ref={loadMoreRef} className="pt-2 text-center">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setVisibleCount((prev) => Math.min(filtered.length, prev + PAGE_BATCH_SIZE))
+                  }
+                >
+                  Load More References ({filtered.length - visibleCount} remaining)
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Detail Inspector */}
           {activeItem && (
-            <div className="lg:col-span-7 space-y-5">
+            <div className="lg:col-span-7 space-y-5 lg:sticky lg:top-24">
               <Card>
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-[#efeae0]">
                   <div>
@@ -274,7 +346,7 @@ const Showcase: React.FC = () => {
                         {activeItem.candidateName}
                       </h2>
                       <span className="px-3 py-0.5 rounded-full bg-[#e8f3ef] text-[#0f6b56] text-xs font-bold">
-                        {activeItem.atsScore}% ATS Score
+                        {activeItem.atsScore}% ATS
                       </span>
                     </div>
                     <p className="text-sm text-[#4a5953] mt-1">{activeItem.headline}</p>
@@ -304,10 +376,28 @@ const Showcase: React.FC = () => {
                     </div>
                   </div>
 
-                  <Button size="sm" onClick={() => void handleUseInBuilder(activeItem)}>
-                    <Squares2X2Icon className="h-4 w-4 mr-1.5" />
-                    Use Structure in Builder
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <form
+                      action="https://www.overleaf.com/docs"
+                      method="post"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <input
+                        type="hidden"
+                        name="encoded_snip"
+                        value={encodeURIComponent(activeItemLatex)}
+                      />
+                      <Button type="submit" size="sm" variant="outline">
+                        Open in Overleaf
+                      </Button>
+                    </form>
+
+                    <Button size="sm" onClick={() => void handleUseInBuilder(activeItem)}>
+                      <Squares2X2Icon className="h-4 w-4 mr-1.5" />
+                      Edit in Studio
+                    </Button>
+                  </div>
                 </div>
 
                 {/* Why It Scored High */}
@@ -360,15 +450,14 @@ const Showcase: React.FC = () => {
           <div className="max-w-xl">
             <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0f6b56] mb-1.5">
               <CodeBracketIcon className="h-4 w-4" />
-              <span>Public Open-Source Importer</span>
+              <span>Grow the Reference Library</span>
             </div>
             <h3 className="text-xl font-bold text-[#142822]">
-              Evaluate &amp; feature a public GitHub profile README
+              Analyze &amp; add any public GitHub profile README
             </h3>
             <p className="text-xs sm:text-sm text-[#4a5953] mt-1">
-              Enter any public GitHub username whose profile README lists projects/skills. Our ATS
-              engine scores it and showcases profiles scoring 70%+ with proper attribution (no
-              private scraping).
+              Enter any public GitHub username whose profile README lists skills &amp; projects. Our
+              ATS engine scores it and showcases profiles scoring 70%+ with proper attribution.
             </p>
           </div>
 
@@ -377,7 +466,7 @@ const Showcase: React.FC = () => {
               type="text"
               value={ghUsername}
               onChange={(e) => setGhUsername(e.target.value)}
-              placeholder="GitHub username (e.g. shubhanshukumarwork-gif)"
+              placeholder="GitHub username"
               className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-[#d6cfc2] text-sm outline-none focus:border-[#0f6b56]"
               required
             />
@@ -412,6 +501,24 @@ const Showcase: React.FC = () => {
             {importStatus.text}
           </div>
         )}
+      </Card>
+
+      {/* Well-Crafted Resume Making Guide */}
+      <Card>
+        <span className="text-xs font-bold uppercase tracking-wider text-[#0f6b56]">
+          Field Guide
+        </span>
+        <h2 className="font-editorial text-2xl font-bold text-[#142822] mt-1 mb-5">
+          How to apply these references when building your own resume
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {RESUME_CRAFT_GUIDE.map((item) => (
+            <div key={item.heading} className="p-4 rounded-xl bg-[#faf8f5] border border-[#e6e0d4]">
+              <h3 className="text-sm font-bold text-[#142822] mb-2">{item.heading}</h3>
+              <p className="text-xs text-[#4a5953] leading-relaxed">{item.copy}</p>
+            </div>
+          ))}
+        </div>
       </Card>
     </div>
   );

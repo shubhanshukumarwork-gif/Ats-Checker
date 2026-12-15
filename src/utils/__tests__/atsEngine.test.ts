@@ -1,11 +1,18 @@
 import { describe, it, expect } from 'vitest';
 import { generateResumeFixReply, runDeterministicAtsAnalysis } from '../atsEngine.ts';
 import {
+  DEFAULT_RESUME_DRAFT,
   TOP_10_RESUME_TEMPLATES,
   applyAutoFixesToDraft,
   parseResumeTextToDraft,
   resumeDraftToPlainText,
 } from '../../data/resumeTemplates.ts';
+import { CURATED_SHOWCASE_RESUMES } from '../../data/showcaseResumes.ts';
+import {
+  escapeLatex,
+  extractPlainTextFromLatex,
+  generateLatexFromDraft,
+} from '../latexGenerator.ts';
 
 describe('runDeterministicAtsAnalysis & templates', () => {
   it('scores a strong targeted resume higher than a sparse resume', () => {
@@ -115,5 +122,22 @@ B.Tech Computer Science 2026`;
       experienceLevel: 'fresher',
     });
     expect(reScored.scores.overall).toBeGreaterThanOrEqual(analysis.scores.overall);
+  });
+
+  it('generates valid escaped LaTeX for Overleaf and extracts scoreable text back', () => {
+    expect(escapeLatex('Cut latency 40% & saved $500_mo')).toBe(
+      'Cut latency 40\\% \\& saved \\$500\\_mo'
+    );
+
+    const tex = generateLatexFromDraft(DEFAULT_RESUME_DRAFT, TOP_10_RESUME_TEMPLATES[0]);
+    expect(tex).toContain('\\documentclass');
+    expect(tex).toContain('\\begin{document}');
+    expect(tex).toContain('\\end{document}');
+    expect(tex).toContain('Shubhanshu Kumar Arya');
+
+    const extracted = extractPlainTextFromLatex(tex);
+    expect(extracted).toContain('Shubhanshu Kumar Arya');
+    expect(extracted).toContain('React');
+    expect(CURATED_SHOWCASE_RESUMES.length).toBeGreaterThanOrEqual(12);
   });
 });
