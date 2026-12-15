@@ -31,7 +31,7 @@ const SignupForm: React.FC = () => {
       setIsLoading(true);
       setError('');
       await signup(data.name, data.email, data.password);
-      navigate('/dashboard');
+      navigate('/');
     } catch (err) {
       setError((err as Error).message || 'An error occurred. Please try again.');
     } finally {

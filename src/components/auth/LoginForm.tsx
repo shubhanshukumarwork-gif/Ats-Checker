@@ -27,7 +27,7 @@ const LoginForm: React.FC = () => {
       setIsLoading(true);
       setError('');
       await login(data.email, data.password);
-      navigate('/dashboard');
+      navigate('/');
     } catch (err) {
       setError((err as Error).message || 'Invalid email or password');
     } finally {
@@ -40,7 +40,7 @@ const LoginForm: React.FC = () => {
       setIsDemoLoading(true);
       setError('');
       await loginDemo();
-      navigate('/dashboard');
+      navigate('/');
     } catch (err) {
       setError((err as Error).message || 'Unable to start demo session');
     } finally {
