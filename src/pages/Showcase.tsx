@@ -6,9 +6,11 @@ import {
   Squares2X2Icon,
   ShieldCheckIcon,
   CodeBracketIcon,
+  DocumentTextIcon,
 } from '@heroicons/react/24/outline';
 import Navbar from '../components/common/Navbar';
 import DashboardLayout from '../components/dashboard/DashboardLayout';
+import ResumePaperPreview from '../components/common/ResumePaperPreview';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import { useAuth } from '../contexts/AuthContext';
@@ -43,9 +45,9 @@ const Showcase: React.FC = () => {
   const [roleFilter, setRoleFilter] = useState('all');
   const [levelFilter, setLevelFilter] = useState('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [previewTab, setPreviewTab] = useState<'formatted' | 'raw' | 'latex'>('formatted');
   const [visibleCount, setVisibleCount] = useState(PAGE_BATCH_SIZE);
 
-  // Public GitHub importer state
   const [ghUsername, setGhUsername] = useState('');
   const [ghRole, setGhRole] = useState('Full Stack Developer');
   const [ghLinkedin, setGhLinkedin] = useState('');
@@ -91,7 +93,6 @@ const Showcase: React.FC = () => {
     setVisibleCount(PAGE_BATCH_SIZE);
   }, [roleFilter, levelFilter]);
 
-  // Infinite scroll observer to progressively load reference cards
   useEffect(() => {
     const sentinel = loadMoreRef.current;
     if (!sentinel || visibleCount >= filtered.length) return;
@@ -108,21 +109,37 @@ const Showcase: React.FC = () => {
     return () => observer.disconnect();
   }, [filtered.length, visibleCount]);
 
-  const visibleItems = useMemo(
-    () => filtered.slice(0, visibleCount),
-    [filtered, visibleCount]
-  );
+  const visibleItems = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
 
   const activeItem = useMemo(
     () => filtered.find((i) => i.id === selectedId) || filtered[0] || null,
     [filtered, selectedId]
   );
 
-  const activeItemLatex = useMemo(() => {
-    if (!activeItem) return '';
-    const parsedDraft = parseResumeTextToDraft(activeItem.redactedResumeText);
-    return generateLatexFromDraft(parsedDraft, TOP_10_RESUME_TEMPLATES[0]);
+  const activeTemplate = useMemo(() => {
+    if (!activeItem?.templateId) return TOP_10_RESUME_TEMPLATES[0];
+    return (
+      TOP_10_RESUME_TEMPLATES.find((t) => t.id === activeItem.templateId) ||
+      TOP_10_RESUME_TEMPLATES[0]
+    );
   }, [activeItem]);
+
+  const activeDraft = useMemo(() => {
+    if (!activeItem) return null;
+    return parseResumeTextToDraft(activeItem.redactedResumeText);
+  }, [activeItem]);
+
+  const activeItemLatex = useMemo(() => {
+    if (!activeDraft) return '';
+    return generateLatexFromDraft(activeDraft, activeTemplate);
+  }, [activeDraft, activeTemplate]);
+
+  const handleOpenTemplateFresh = async (templateId: string) => {
+    if (!isAuthenticated) {
+      await loginDemo();
+    }
+    navigate(`/dashboard/builder?template=${encodeURIComponent(templateId)}`);
+  };
 
   const handleUseInBuilder = async (entry: ShowcaseResume) => {
     if (!isAuthenticated) {
@@ -153,7 +170,10 @@ const Showcase: React.FC = () => {
       weakBulletPoints: [],
       createdAt: entry.createdAt,
     };
-    navigate('/dashboard/builder', { state: { fromAnalysis: syntheticAnalysis } });
+    const tplId = entry.templateId || 'jakes-overleaf';
+    navigate(`/dashboard/builder?template=${encodeURIComponent(tplId)}`, {
+      state: { fromAnalysis: syntheticAnalysis },
+    });
   };
 
   const handleImportGitHub = async (e: React.FormEvent) => {
@@ -198,12 +218,12 @@ const Showcase: React.FC = () => {
             <span>Reference Library ({filtered.length} Verified Examples)</span>
           </div>
           <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-[#142822]">
-            Study real high-scoring resumes &amp; open them in Overleaf.
+            Inspect actual formatted resumes &amp; launch their exact template.
           </h1>
           <p className="text-[#4a5953] mt-2 max-w-3xl text-sm sm:text-base">
-            Browse PII-scrubbed, open-source &amp; opt-in resumes across engineering, data, DevOps,
-            product, security, and mobile roles. Connect via public LinkedIn/GitHub links or launch
-            any layout directly in Overleaf to build yours.
+            Every entry shows the real formatted resume sheet, the exact template name used, public
+            LinkedIn/GitHub profiles, and 1-click access to rebuild with that template here or in
+            Overleaf.
           </p>
         </div>
         <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#e8f3ef] text-[#0f6b56] text-xs font-medium border border-[#cde3db] flex-shrink-0">
@@ -269,7 +289,7 @@ const Showcase: React.FC = () => {
         </div>
       </Card>
 
-      {/* Split Infinite Gallery + Detail Reader */}
+      {/* Split Infinite Gallery + Actual Formatted Resume Sheet */}
       {isLoading ? (
         <div className="py-16 flex justify-center">
           <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#0f6b56]" />
@@ -305,8 +325,8 @@ const Showcase: React.FC = () => {
                     </span>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[#4a5953]">
-                    <span className="px-2 py-0.5 bg-[#f3efe7] rounded-md font-medium">
-                      {item.targetRole}
+                    <span className="px-2 py-0.5 bg-[#f3efe7] rounded-md font-medium text-[#142822]">
+                      Template: {item.templateName || activeTemplate.name}
                     </span>
                     <span className="capitalize">{item.experienceLevel}</span>
                     {item.companyTier === 'faang' && (
@@ -314,7 +334,6 @@ const Showcase: React.FC = () => {
                         FAANG
                       </span>
                     )}
-                    <span>&bull; {item.sourceLabel}</span>
                   </div>
                 </button>
               );
@@ -336,12 +355,12 @@ const Showcase: React.FC = () => {
           </div>
 
           {/* Detail Inspector */}
-          {activeItem && (
+          {activeItem && activeDraft && (
             <div className="lg:col-span-7 space-y-5 lg:sticky lg:top-24">
               <Card>
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-[#efeae0]">
                   <div>
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-editorial text-2xl font-bold text-[#142822]">
                         {activeItem.candidateName}
                       </h2>
@@ -350,6 +369,21 @@ const Showcase: React.FC = () => {
                       </span>
                     </div>
                     <p className="text-sm text-[#4a5953] mt-1">{activeItem.headline}</p>
+
+                    {/* Explicit Template Attribution + Direct Link */}
+                    <div className="mt-3 inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-[#faf8f5] border border-[#e6e0d4] text-xs">
+                      <DocumentTextIcon className="h-4 w-4 text-[#0f6b56]" />
+                      <span className="text-[#4a5953]">Template Used:</span>
+                      <strong className="text-[#142822]">{activeTemplate.name}</strong>
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenTemplateFresh(activeTemplate.id)}
+                        className="text-[#0f6b56] font-bold hover:underline ml-1 cursor-pointer"
+                      >
+                        Use Empty Template &rarr;
+                      </button>
+                    </div>
+
                     <div className="flex flex-wrap items-center gap-3 mt-3">
                       {activeItem.linkedinUrl && (
                         <a
@@ -395,7 +429,7 @@ const Showcase: React.FC = () => {
 
                     <Button size="sm" onClick={() => void handleUseInBuilder(activeItem)}>
                       <Squares2X2Icon className="h-4 w-4 mr-1.5" />
-                      Edit in Studio
+                      Edit With AI Coach
                     </Button>
                   </div>
                 </div>
@@ -429,14 +463,49 @@ const Showcase: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Redacted Paper Preview */}
+                {/* Formatted Actual Resume Preview vs Raw Text vs LaTeX */}
                 <div className="mt-6">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#4a5953] mb-2">
-                    PII-Scrubbed Resume Content
-                  </h4>
-                  <pre className="bg-[#faf8f5] border border-[#e6e0d4] rounded-xl p-4 text-xs text-[#142822] whitespace-pre-wrap font-sans leading-relaxed max-h-96 overflow-y-auto">
-                    {activeItem.redactedResumeText}
-                  </pre>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#4a5953]">
+                      Actual Formatted Resume Preview
+                    </h4>
+                    <div className="inline-flex bg-[#f3efe7] p-1 rounded-lg border border-[#e6e0d4] text-[11px]">
+                      {[
+                        { id: 'formatted', label: 'Formatted Resume' },
+                        { id: 'raw', label: 'Extracted Text' },
+                        { id: 'latex', label: 'LaTeX (.tex)' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() =>
+                            setPreviewTab(tab.id as 'formatted' | 'raw' | 'latex')
+                          }
+                          className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+                            previewTab === tab.id
+                              ? 'bg-white text-[#142822] shadow-xs'
+                              : 'text-[#4a5953]'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {previewTab === 'formatted' ? (
+                    <div className="bg-[#f3efe7] p-3 sm:p-4 rounded-2xl border border-[#e6e0d4]">
+                      <ResumePaperPreview draft={activeDraft} template={activeTemplate} />
+                    </div>
+                  ) : previewTab === 'raw' ? (
+                    <pre className="bg-[#faf8f5] border border-[#e6e0d4] rounded-xl p-4 text-xs text-[#142822] whitespace-pre-wrap font-sans leading-relaxed max-h-96 overflow-y-auto">
+                      {activeItem.redactedResumeText}
+                    </pre>
+                  ) : (
+                    <pre className="bg-[#142822] text-[#e8f3ef] rounded-xl p-4 text-xs font-mono leading-relaxed max-h-96 overflow-y-auto">
+                      {activeItemLatex}
+                    </pre>
+                  )}
                 </div>
               </Card>
             </div>

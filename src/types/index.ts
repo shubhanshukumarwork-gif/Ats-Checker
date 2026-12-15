@@ -89,6 +89,8 @@ export interface ShowcaseResume {
   experienceLevel: ExperienceLevel;
   companyTier: CompanyTier;
   atsScore: number;
+  templateId?: string;
+  templateName?: string;
   sourceLabel: string;
   linkedinUrl?: string;
   githubUrl?: string;

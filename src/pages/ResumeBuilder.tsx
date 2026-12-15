@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   SparklesIcon,
   PrinterIcon,
@@ -15,6 +15,8 @@ import {
   ClipboardDocumentIcon,
 } from '@heroicons/react/24/outline';
 import DashboardLayout from '../components/dashboard/DashboardLayout';
+import ResumePaperPreview from '../components/common/ResumePaperPreview';
+import LiveStepCoach from '../components/builder/LiveStepCoach';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import ResumeFixChat from '../components/results/ResumeFixChat';
@@ -89,11 +91,22 @@ const WRITING_GUIDE_SECTIONS = [
 const ResumeBuilder: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTemplateId = searchParams.get('template');
+
   const routeState = location.state as {
     fromAnalysis?: ResumeAnalysis;
     autoFix?: boolean;
   } | null;
   const incomingAnalysis = routeState?.fromAnalysis;
+
+  const resolvedInitialTemplate = useMemo(() => {
+    if (requestedTemplateId) {
+      const found = TOP_10_RESUME_TEMPLATES.find((t) => t.id === requestedTemplateId);
+      if (found) return found;
+    }
+    return TOP_10_RESUME_TEMPLATES[0];
+  }, [requestedTemplateId]);
 
   const initialSetup = useMemo(() => {
     if (!incomingAnalysis) {
@@ -109,22 +122,26 @@ const ResumeBuilder: React.FC = () => {
     return { draft: parsed, fixes: [] as string[] };
   }, [incomingAnalysis, routeState?.autoFix]);
 
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
-    TOP_10_RESUME_TEMPLATES[0].id
-  );
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(resolvedInitialTemplate.id);
   const [editorMode, setEditorMode] = useState<'visual' | 'latex'>('visual');
   const [draft, setDraft] = useState<ResumeDraft>(initialSetup.draft);
   const [customLatex, setCustomLatex] = useState<string | null>(null);
   const [copiedLatex, setCopiedLatex] = useState(false);
   const [appliedFixes, setAppliedFixes] = useState<string[]>(initialSetup.fixes);
   const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>(
-    incomingAnalysis?.experienceLevel || 'fresher'
+    incomingAnalysis?.experienceLevel || resolvedInitialTemplate.recommendedLevel || 'fresher'
   );
   const [companyTier, setCompanyTier] = useState<CompanyTier>(
     incomingAnalysis?.companyTier || 'standard'
   );
   const [isRunningCheck, setIsRunningCheck] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (requestedTemplateId && TOP_10_RESUME_TEMPLATES.some((t) => t.id === requestedTemplateId)) {
+      setSelectedTemplateId(requestedTemplateId);
+    }
+  }, [requestedTemplateId]);
 
   const selectedTemplate: ResumeTemplateSpec = useMemo(
     () =>
@@ -169,6 +186,7 @@ const ResumeBuilder: React.FC = () => {
 
   const handleSelectTemplate = (template: ResumeTemplateSpec) => {
     setSelectedTemplateId(template.id);
+    setSearchParams({ template: template.id }, { replace: true });
     setExperienceLevel(template.recommendedLevel);
     setCustomLatex(null);
     if (!incomingAnalysis && template.starterDraft && Object.keys(template.starterDraft).length > 0) {
@@ -249,147 +267,6 @@ const ResumeBuilder: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const fontClass = selectedTemplate.fontStyle === 'serif' ? 'font-editorial' : 'font-sans';
-
-  const renderSection = (sectionKey: ResumeTemplateSpec['sectionOrder'][number]) => {
-    const headingStyle = {
-      color: selectedTemplate.accentColor,
-      borderColor: selectedTemplate.accentColor,
-    };
-
-    switch (sectionKey) {
-      case 'summary':
-        if (!draft.summary.trim()) return null;
-        return (
-          <section key="summary" className="mb-4">
-            <h3
-              style={headingStyle}
-              className="text-xs font-bold uppercase tracking-wider border-b pb-0.5 mb-1.5"
-            >
-              Summary
-            </h3>
-            <p className="text-xs text-[#142822] leading-relaxed">{draft.summary}</p>
-          </section>
-        );
-      case 'education':
-        if (!draft.education.trim()) return null;
-        return (
-          <section key="education" className="mb-4">
-            <h3
-              style={headingStyle}
-              className="text-xs font-bold uppercase tracking-wider border-b pb-0.5 mb-1.5"
-            >
-              Education
-            </h3>
-            <p className="text-xs text-[#142822] whitespace-pre-line">{draft.education}</p>
-          </section>
-        );
-      case 'skills':
-        if (!draft.skills.trim()) return null;
-        return (
-          <section key="skills" className="mb-4">
-            <h3
-              style={headingStyle}
-              className="text-xs font-bold uppercase tracking-wider border-b pb-0.5 mb-1.5"
-            >
-              Technical Skills
-            </h3>
-            <p className="text-xs text-[#142822] whitespace-pre-line leading-relaxed">
-              {draft.skills}
-            </p>
-          </section>
-        );
-      case 'experience':
-        if (draft.experience.length === 0) return null;
-        return (
-          <section key="experience" className="mb-4">
-            <h3
-              style={headingStyle}
-              className="text-xs font-bold uppercase tracking-wider border-b pb-0.5 mb-2"
-            >
-              Experience
-            </h3>
-            <div className="space-y-2.5">
-              {draft.experience.map((exp, idx) => (
-                <div key={idx}>
-                  <div className="flex justify-between items-baseline text-xs font-semibold text-[#142822]">
-                    <span>
-                      {exp.role || 'Role Title'}
-                      {exp.company ? ` — ${exp.company}` : ''}
-                    </span>
-                    <span className="font-normal text-[#4a5953]">{exp.period}</span>
-                  </div>
-                  {exp.location && (
-                    <div className="text-[11px] italic text-[#4a5953] mb-1">{exp.location}</div>
-                  )}
-                  <ul className="list-disc pl-4 space-y-0.5">
-                    {exp.bullets
-                      .filter((b) => b.trim())
-                      .map((b, bIdx) => (
-                        <li key={bIdx} className="text-xs text-[#142822] leading-snug">
-                          {b}
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </section>
-        );
-      case 'projects':
-        if (draft.projects.length === 0) return null;
-        return (
-          <section key="projects" className="mb-4">
-            <h3
-              style={headingStyle}
-              className="text-xs font-bold uppercase tracking-wider border-b pb-0.5 mb-2"
-            >
-              Projects
-            </h3>
-            <div className="space-y-2.5">
-              {draft.projects.map((proj, idx) => (
-                <div key={idx}>
-                  <div className="flex justify-between items-baseline text-xs font-semibold text-[#142822]">
-                    <span>
-                      {proj.name || 'Project Name'}
-                      {proj.tech ? (
-                        <span className="font-normal text-[#4a5953]"> | {proj.tech}</span>
-                      ) : null}
-                    </span>
-                    {proj.link && (
-                      <span className="font-normal text-[11px] text-[#0f6b56]">{proj.link}</span>
-                    )}
-                  </div>
-                  <ul className="list-disc pl-4 space-y-0.5 mt-1">
-                    {proj.bullets
-                      .filter((b) => b.trim())
-                      .map((b, bIdx) => (
-                        <li key={bIdx} className="text-xs text-[#142822] leading-snug">
-                          {b}
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </section>
-        );
-      case 'certifications':
-        if (!draft.certifications.trim()) return null;
-        return (
-          <section key="certifications" className="mb-2">
-            <h3
-              style={headingStyle}
-              className="text-xs font-bold uppercase tracking-wider border-b pb-0.5 mb-1.5"
-            >
-              Certifications &amp; Achievements
-            </h3>
-            <p className="text-xs text-[#142822] whitespace-pre-line">{draft.certifications}</p>
-          </section>
-        );
-    }
-  };
-
   return (
     <DashboardLayout>
       <div className="space-y-6">
@@ -397,20 +274,19 @@ const ResumeBuilder: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-[#0f6b56] mb-1">
-              LaTeX &amp; Overleaf Resume Studio • 100% Free
+              Active Template: {selectedTemplate.name}
             </div>
             <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-[#142822]">
-              Templates, LaTeX &amp; Overleaf Builder
+              Templates, LaTeX &amp; Overleaf Studio
             </h1>
             <p className="text-sm text-[#4a5953] mt-1">
               {incomingAnalysis
-                ? `Loaded your parsed resume (${incomingAnalysis.fileName || 'uploaded file'}). Edit visually, edit raw LaTeX, or open directly in Overleaf.`
-                : 'Pick any of the 10 ATS-tested LaTeX templates, open it directly in Overleaf, or edit live here and export PDF/Word/.tex.'}
+                ? `Loaded ${incomingAnalysis.fileName || 'your resume'}. Our live step-by-step AI coach flags mistakes as you edit.`
+                : 'Edit visually or in raw LaTeX while our live AI coach guides every section, or launch straight into Overleaf.'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Official Overleaf POST API Form */}
             <form
               action="https://www.overleaf.com/docs"
               method="post"
@@ -431,7 +307,7 @@ const ResumeBuilder: React.FC = () => {
 
             <Button size="sm" variant="outline" onClick={handleApplyAutoFix}>
               <WrenchScrewdriverIcon className="h-4 w-4 mr-1.5" />
-              Auto-Fix Issues
+              Auto-Fix All
             </Button>
             <Button size="sm" variant="outline" onClick={() => window.print()}>
               <PrinterIcon className="h-4 w-4 mr-1.5" />
@@ -453,8 +329,8 @@ const ResumeBuilder: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div className="text-[#142822]">
               <strong>Using Overleaf?</strong> Click <strong>Open in Overleaf</strong> to edit &amp;
-              compile this exact LaTeX template after logging into Overleaf. When you download your
-              compiled PDF from Overleaf, drop it on{' '}
+              compile this exact template after logging into Overleaf. When you download your PDF
+              from Overleaf, drop it on{' '}
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
@@ -462,7 +338,7 @@ const ResumeBuilder: React.FC = () => {
               >
                 Check Resume
               </button>{' '}
-              to score it and fix any remaining mistakes.
+              to score it and fix mistakes.
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
               <Button size="sm" variant="outline" onClick={handleDownloadTex}>
@@ -503,11 +379,10 @@ const ResumeBuilder: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
               <h2 className="text-lg font-bold text-[#142822]">
-                Top 10 Global LaTeX &amp; ATS Templates
+                Switch Template (All 10 Global ATS Layouts)
               </h2>
               <p className="text-xs text-[#4a5953]">
-                Single-column, Overleaf-compilable layouts modeled after top university &amp; tech
-                platforms.
+                Single-column, Overleaf-compilable templates calibrated for Fresher, Mid, and Senior roles.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -586,6 +461,17 @@ const ResumeBuilder: React.FC = () => {
             })}
           </div>
         </Card>
+
+        {/* Live Step-by-Step AI Coach Watching Every Section */}
+        <LiveStepCoach
+          draft={draft}
+          analysis={liveAnalysis}
+          experienceLevel={experienceLevel}
+          onUpdateDraft={(next) => {
+            setDraft(next);
+            setCustomLatex(null);
+          }}
+        />
 
         {/* Mode Switcher: Visual Form vs LaTeX Code Editor */}
         <div className="flex flex-wrap items-center justify-between gap-3 no-print">
@@ -972,40 +858,16 @@ const ResumeBuilder: React.FC = () => {
           </div>
 
           {/* Live Print-Ready Preview Sheet */}
-          <div className="xl:col-span-6">
-            <div
-              className={`bg-white shadow-md border border-[#dfd8ca] rounded-2xl p-8 print:shadow-none print:border-0 print:p-2 ${fontClass}`}
-            >
-              <header
-                className={`mb-4 pb-3 border-b-2 ${
-                  selectedTemplate.headerAlign === 'center' ? 'text-center' : 'text-left'
-                }`}
-                style={{ borderColor: selectedTemplate.accentColor }}
-              >
-                <h2 className="text-2xl font-bold text-[#142822]">
-                  {draft.fullName || 'Your Name'}
-                </h2>
-                {draft.headline && (
-                  <p
-                    className="text-xs font-semibold mt-0.5"
-                    style={{ color: selectedTemplate.accentColor }}
-                  >
-                    {draft.headline}
-                  </p>
-                )}
-                <p className="text-[11px] text-[#4a5953] mt-1">
-                  {[draft.location, draft.phone, draft.email, draft.links]
-                    .filter(Boolean)
-                    .join('  |  ')}
-                </p>
-              </header>
-
-              {selectedTemplate.sectionOrder.map((key) => renderSection(key))}
-            </div>
+          <div className="xl:col-span-6 xl:sticky xl:top-24">
+            <ResumePaperPreview
+              draft={draft}
+              template={selectedTemplate}
+              className="print:shadow-none print:border-0 print:p-2"
+            />
           </div>
         </div>
 
-        {/* Real People Reference Examples for This Template + Resume Craft Guide */}
+        {/* Real People Reference Examples + Resume Craft Guide */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4 no-print">
           <Card className="lg:col-span-7">
             <div className="flex items-center justify-between mb-4">
@@ -1029,13 +891,18 @@ const ResumeBuilder: React.FC = () => {
                   className="p-4 rounded-xl bg-[#faf8f5] border border-[#e6e0d4] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-sm text-[#142822]">
                         {refItem.candidateName}
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-[#e8f3ef] text-[#0f6b56] text-[11px] font-bold">
                         {refItem.atsScore}%
                       </span>
+                      {refItem.templateName && (
+                        <span className="text-[11px] text-[#4a5953]">
+                          ({refItem.templateName})
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-[#4a5953] mt-0.5">{refItem.headline}</p>
                     <p className="text-xs text-[#142822] mt-1.5 italic">
@@ -1058,6 +925,10 @@ const ResumeBuilder: React.FC = () => {
                       variant="outline"
                       onClick={() => {
                         setDraft(parseResumeTextToDraft(refItem.redactedResumeText));
+                        if (refItem.templateId) {
+                          setSelectedTemplateId(refItem.templateId);
+                          setSearchParams({ template: refItem.templateId }, { replace: true });
+                        }
                         setCustomLatex(null);
                       }}
                     >
@@ -1075,7 +946,10 @@ const ResumeBuilder: React.FC = () => {
             </h3>
             <div className="space-y-3">
               {WRITING_GUIDE_SECTIONS.map((guide) => (
-                <div key={guide.title} className="pb-3 border-b border-[#e6e0d4] last:border-0 last:pb-0">
+                <div
+                  key={guide.title}
+                  className="pb-3 border-b border-[#e6e0d4] last:border-0 last:pb-0"
+                >
                   <h4 className="text-xs font-bold text-[#0f6b56] mb-1">{guide.title}</h4>
                   <p className="text-xs text-[#4a5953] leading-relaxed">{guide.body}</p>
                 </div>
